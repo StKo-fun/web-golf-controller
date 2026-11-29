@@ -827,12 +827,13 @@
         conn.on('open', () => {
           conn.send(JSON.stringify({ type: 'player_join', player: playerSlot }));
           if (playerSlot === 1) {
-            sendRoundMode();
             sendClubSelection();
             sendAim(true);
           }
           updateTurnUI(null);
-          document.getElementById('status').textContent = `プレイヤー${playerSlot} 接続完了！`;
+          document.getElementById('status').textContent = (playerSlot === 1)
+            ? 'P1接続完了！ 3ホール / 9ホール を選んでスタート'
+            : `プレイヤー${playerSlot} 接続完了！`;
         });
         conn.on('data', (msg) => {
           try {
