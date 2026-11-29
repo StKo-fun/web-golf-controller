@@ -6,11 +6,17 @@
   <title>Golf Controller</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
+    body, button {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
     body { font-family: sans-serif; padding: 20px; touch-action: none; background: #121212; color: #fff; }
     input, button { font-size: 18px; padding: 12px; width: 100%; box-sizing: border-box; margin-top: 10px; border-radius: 8px; }
     input { background: #222; color: #fff; border: 1px solid #555; }
     #connectBtn { background: #1976d2; color: #fff; border: none; font-weight: bold; }
     #swingBtn { height: 240px; background: #2e7d32; color: #fff; border: none; font-size: 22px; font-weight: bold; margin-top: 20px; }
+    #swingBtn.active { background: #1b5e20; }
     #resetBtn { background: #ef6c00; color: #fff; border: none; font-weight: bold; margin-top: 14px; }
     #status { margin-top: 12px; padding: 10px; background: #1e1e1e; border-radius: 8px; font-size: 15px; line-height: 1.5; }
   </style>
@@ -19,23 +25,110 @@
   <input id="roomId" type="text" placeholder="PC画面の接続IDを入力">
   <button id="connectBtn">センサー許可 & 接続</button>
   <div id="status">未接続</div>
-  <button id="swingBtn">押しながらスイング（離して打つ）</button>
+  <button id="swingBtn">押しながら最後までスイング</button>
   <button id="resetBtn">ボール位置をリセット（暫定）</button>
 
   <script>
     let conn = null;
     let isSwinging = false;
     let maxAccel = 0;
-    let aimGamma = 0;   // 構え〜スイング時の左右の傾き（狙い角）
-    let twistGamma = 0; // 離す直前の手首のひねり（フック・スライス）
+    let maxDownswingSpeed = 0;
     let latestAlpha = 0;
     let latestBeta = 0;
     let latestGamma = 0;
+    let hasOrientation = false;
     let lastPoseSent = 0;
     let sensorsBound = false;
+    let lastOrientTime = 0;
+
+    // Hold-to-swing 3D orientation state
+    let R0 = null;
+    let RPrev = null;
+    let nSwing = { x: 0, y: -Math.cos(35 * Math.PI / 180), z: -Math.sin(35 * Math.PI / 180) };
+    let swingAngle = 3.5;
+    let peakBackswing = 3.5;
+    let minFollowThrough = 0;
+    let currentAim = 0;
+    let currentTwist = 0;
+    let impactSent = false;
+    let usingTouch = false;
+
+    const ADDRESS_SWING_ANGLE = 3.5;
     const POSE_SEND_INTERVAL_MS = 33; // 約30fpsでリアルタイム送信
 
-    function sendPose(force = false) {
+    // W3C DeviceOrientation Z-X'-Y'' rotation matrix (device -> Earth: X=East, Y=North, Z=Up)
+    function orientationMatrix(alphaDeg, betaDeg, gammaDeg) {
+      const degToRad = Math.PI / 180;
+      const a = alphaDeg * degToRad;
+      const b = betaDeg * degToRad;
+      const g = gammaDeg * degToRad;
+
+      const cZ = Math.cos(a), sZ = Math.sin(a);
+      const cX = Math.cos(b), sX = Math.sin(b);
+      const cY = Math.cos(g), sY = Math.sin(g);
+
+      return [
+        [cZ * cY - sZ * sX * sY, -cX * sZ, cZ * sY + sZ * sX * cY],
+        [cY * sZ + cZ * sX * sY,  cZ * cX, sZ * sY - cZ * sX * cY],
+        [-cX * sY,                sX,      cX * cY]
+      ];
+    }
+
+    // Multiply A * B^T (for dR_w = R_curr * R_prev^T)
+    function mulABt(A, B) {
+      const out = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          out[i][j] = A[i][0] * B[j][0] + A[i][1] * B[j][1] + A[i][2] * B[j][2];
+        }
+      }
+      return out;
+    }
+
+    // Multiply A^T * B (for R_rel = R0^T * R_curr)
+    function mulAtB(A, B) {
+      const out = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      for (let i = 0; i < 3; i++) {
+        for (let j = 0; j < 3; j++) {
+          out[i][j] = A[0][i] * B[0][j] + A[1][i] * B[1][j] + A[2][i] * B[2][j];
+        }
+      }
+      return out;
+    }
+
+    // Convert 3x3 rotation matrix to quaternion {x, y, z, w}
+    function matrixToQuat(m) {
+      const trace = m[0][0] + m[1][1] + m[2][2];
+      let qx, qy, qz, qw;
+      if (trace > 0) {
+        const s = 2.0 * Math.sqrt(trace + 1.0);
+        qw = 0.25 * s;
+        qx = (m[2][1] - m[1][2]) / s;
+        qy = (m[0][2] - m[2][0]) / s;
+        qz = (m[1][0] - m[0][1]) / s;
+      } else if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+        const s = 2.0 * Math.sqrt(1.0 + m[0][0] - m[1][1] - m[2][2]);
+        qw = (m[2][1] - m[1][2]) / s;
+        qx = 0.25 * s;
+        qy = (m[0][1] + m[1][0]) / s;
+        qz = (m[0][2] + m[2][0]) / s;
+      } else if (m[1][1] > m[2][2]) {
+        const s = 2.0 * Math.sqrt(1.0 + m[1][1] - m[0][0] - m[2][2]);
+        qw = (m[0][2] - m[2][0]) / s;
+        qx = (m[0][1] + m[1][0]) / s;
+        qy = 0.25 * s;
+        qz = (m[1][2] + m[2][1]) / s;
+      } else {
+        const s = 2.0 * Math.sqrt(1.0 + m[2][2] - m[0][0] - m[1][1]);
+        qw = (m[1][0] - m[0][1]) / s;
+        qx = (m[0][2] + m[2][0]) / s;
+        qy = (m[1][2] + m[2][1]) / s;
+        qz = 0.25 * s;
+      }
+      return { x: qx, y: qy, z: qz, w: qw };
+    }
+
+    function sendPose(force = false, resetHold = false) {
       if (!conn || !conn.open) return;
       const now = performance.now();
       if (!force && now - lastPoseSent < POSE_SEND_INTERVAL_MS) return;
@@ -45,8 +138,85 @@
         alpha: latestAlpha,
         beta: latestBeta,
         gamma: latestGamma,
-        isSwinging
+        isSwinging: isSwinging,
+        hasSwingAngle: true,
+        resetHold: resetHold,
+        swingAngle: swingAngle,
+        aim: currentAim,
+        twist: currentTwist
       }));
+    }
+
+    function startSwing() {
+      if (isSwinging) return;
+      isSwinging = true;
+      swingBtn.classList.add('active');
+
+      // Capture current orientation as initial address position & reference direction
+      R0 = orientationMatrix(latestAlpha, latestBeta, latestGamma);
+      RPrev = R0;
+
+      // User's right horizontal vector from device +X axis (column 0 of R0), fallback to +Y (column 1)
+      let rx = R0[0][0];
+      let ry = R0[1][0];
+      let rLen = Math.hypot(rx, ry);
+      if (rLen < 0.2) {
+        rx = R0[0][1];
+        ry = R0[1][1];
+        rLen = Math.hypot(rx, ry);
+      }
+      if (rLen < 1e-4) {
+        rx = 1;
+        ry = 0;
+        rLen = 1;
+      }
+      rx /= rLen;
+      ry /= rLen;
+
+      // User's chest-forward horizontal unit vector: Z_Earth x r_user = (-ry, rx, 0)
+      const fx = -ry;
+      const fy = rx;
+
+      // Right-handed diagonal golf swing plane normal:
+      // normalize(-f_user * cos(35 deg) - (0, 0, 1) * sin(35 deg))
+      const tiltRad = 35 * Math.PI / 180;
+      const cosT = Math.cos(tiltRad);
+      const sinT = Math.sin(tiltRad);
+      const nx = -fx * cosT;
+      const ny = -fy * cosT;
+      const nz = -sinT;
+      const nLen = Math.hypot(nx, ny, nz) || 1;
+      nSwing = { x: nx / nLen, y: ny / nLen, z: nz / nLen };
+
+      swingAngle = ADDRESS_SWING_ANGLE;
+      peakBackswing = ADDRESS_SWING_ANGLE;
+      minFollowThrough = 0;
+      currentAim = 0;
+      currentTwist = 0;
+      maxAccel = 0;
+      maxDownswingSpeed = 0;
+      impactSent = false;
+      lastOrientTime = performance.now();
+
+      sendPose(true, true);
+      document.getElementById('status').textContent = '基準位置をセット！押したまま右後ろ上に振り上げて下へ振り切ってください';
+    }
+
+    function endSwing() {
+      if (!isSwinging) return;
+      isSwinging = false;
+      swingBtn.classList.remove('active');
+
+      swingAngle = ADDRESS_SWING_ANGLE;
+      currentAim = 0;
+      currentTwist = 0;
+      sendPose(true, false);
+
+      if (impactSent) {
+        document.getElementById('status').textContent = 'ショット完了！次のショットは再び押しながらスイングしてください';
+      } else {
+        document.getElementById('status').textContent = 'アドレスに戻りました（押しながら振り上げ→振り切りで自動ショット）';
+      }
     }
 
     // URLクエリ ?id=... があれば自動入力
@@ -76,7 +246,7 @@
       peer.on('open', () => {
         conn = peer.connect(pcId);
         conn.on('open', () => {
-          document.getElementById('status').textContent = '接続完了！ボタンを押しながら振ってください';
+          document.getElementById('status').textContent = '接続完了！ボタンを押しながら最後までスイングしてください';
         });
         conn.on('close', () => {
           document.getElementById('status').textContent = '接続が切れました';
@@ -88,13 +258,13 @@
 
         // 加速度センサー（スイングの強さ）
         window.addEventListener('devicemotion', (e) => {
-          if (!isSwinging || !e.acceleration) return;
+          if (!isSwinging || impactSent || !e.acceleration) return;
           const a = e.acceleration;
           const mag = Math.hypot(a.x || 0, a.y || 0, a.z || 0);
           if (mag > maxAccel) maxAccel = mag;
         });
 
-        // 傾きセンサー（狙い角・ひねり・リアルタイム姿勢送信）
+        // 傾きセンサー（3D姿勢積分による右スイング計測・自動インパクト）
         window.addEventListener('deviceorientation', (e) => {
           const a = e.alpha || 0;
           const b = e.beta || 0;
@@ -103,16 +273,87 @@
           latestAlpha = a;
           latestBeta = b;
           latestGamma = g;
+          hasOrientation = true;
 
-          if (!isSwinging) {
-            // スイングしていない間は「構えの狙い角」として保持
-            aimGamma = g;
-          } else {
-            // スイング中は「振り切る直前の傾き」を更新
-            twistGamma = g;
+          if (!isSwinging || !R0 || !RPrev) {
+            return;
           }
 
-          sendPose(false);
+          const now = performance.now();
+          const dt = Math.min(0.1, Math.max(0.004, (now - lastOrientTime) / 1000));
+          lastOrientTime = now;
+
+          const RCurr = orientationMatrix(a, b, g);
+          const dR = mulABt(RCurr, RPrev);
+          RPrev = RCurr;
+
+          // Extract axis-angle vector dTheta_w (deg) from incremental world rotation dR
+          let vx = 0.5 * (dR[2][1] - dR[1][2]);
+          let vy = 0.5 * (dR[0][2] - dR[2][0]);
+          let vz = 0.5 * (dR[1][0] - dR[0][1]);
+          const sinA = Math.hypot(vx, vy, vz);
+          const cosA = Math.max(-1, Math.min(1, 0.5 * (dR[0][0] + dR[1][1] + dR[2][2] - 1)));
+          const angDeg = Math.atan2(sinA, cosA) * 180 / Math.PI;
+          const scale = sinA > 1e-6 ? angDeg / sinA : 0;
+          const dThetaX = vx * scale;
+          const dThetaY = vy * scale;
+          const dThetaZ = vz * scale;
+
+          const deltaSwingDeg = (dThetaX * nSwing.x + dThetaY * nSwing.y + dThetaZ * nSwing.z) * 1.25;
+
+          // Gimbal-lock-free shaft twist around phone Y axis relative to initial R0
+          const RRel = mulAtB(R0, RCurr);
+          const q = matrixToQuat(RRel);
+          let twistDeg = 2 * Math.atan2(q.y, q.w) * 180 / Math.PI;
+          while (twistDeg > 180) twistDeg -= 360;
+          while (twistDeg < -180) twistDeg += 360;
+          currentTwist = Math.max(-60, Math.min(60, twistDeg));
+          currentAim = Math.max(-30, Math.min(30, -currentTwist * 0.3));
+
+          if (!impactSent) {
+            const prevAngle = swingAngle;
+            swingAngle = Math.max(-130, Math.min(130, swingAngle + deltaSwingDeg));
+            if (swingAngle > peakBackswing) peakBackswing = swingAngle;
+
+            if (deltaSwingDeg < 0) {
+              const spd = Math.abs(deltaSwingDeg) / dt;
+              if (spd > maxDownswingSpeed) maxDownswingSpeed = spd;
+            }
+
+            // Auto-Impact when passing through bottom (0 deg) after backswing
+            if (peakBackswing >= 22 && prevAngle > 0 && swingAngle <= 0) {
+              impactSent = true;
+              minFollowThrough = swingAngle;
+
+              const gyroPower = maxDownswingSpeed * 0.032;
+              const shotPower = Math.min(35, Math.max(maxAccel, gyroPower, 4.0));
+
+              const payload = {
+                type: 'swing',
+                autoImpact: true,
+                hasSwingAngle: true,
+                swingAngle: swingAngle,
+                power: shotPower,
+                aim: currentAim,
+                twist: currentTwist
+              };
+
+              document.getElementById('status').textContent =
+                `インパクト！自動で発射 (power=${shotPower.toFixed(1)}, aim=${currentAim.toFixed(1)}°, twist=${currentTwist.toFixed(1)}°)`;
+
+              if (conn && conn.open) {
+                conn.send(JSON.stringify(payload));
+              }
+            }
+          } else {
+            // Follow-through while still holding button: prevent fold-back toward backswing
+            swingAngle = Math.max(-130, swingAngle + deltaSwingDeg);
+            if (swingAngle < minFollowThrough) minFollowThrough = swingAngle;
+            const upperCap = Math.min(-10, minFollowThrough + 25);
+            if (swingAngle > upperCap) swingAngle = upperCap;
+          }
+
+          sendPose(false, false);
         });
       }
     });
@@ -120,40 +361,32 @@
     const swingBtn = document.getElementById('swingBtn');
     swingBtn.addEventListener('touchstart', (e) => {
       e.preventDefault();
-      isSwinging = true;
-      maxAccel = 0;
-      twistGamma = aimGamma;
-      sendPose(true);
-      document.getElementById('status').textContent = `スイング計測中...（狙い角: ${aimGamma.toFixed(1)}°）`;
-    });
+      usingTouch = true;
+      startSwing();
+    }, { passive: false });
+
+    swingBtn.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      endSwing();
+    }, { passive: false });
 
     swingBtn.addEventListener('touchcancel', () => {
-      if (!isSwinging) return;
-      isSwinging = false;
-      sendPose(true);
-      document.getElementById('status').textContent = 'スイングがキャンセルされました';
+      endSwing();
     });
 
-    swingBtn.addEventListener('touchend', () => {
-      if (!isSwinging) return;
-      isSwinging = false;
+    swingBtn.addEventListener('mousedown', () => {
+      if (usingTouch) return;
+      startSwing();
+    });
 
-      // 構え時の傾きを基準にした相対的なひねり量
-      const relativeTwist = twistGamma - aimGamma;
+    swingBtn.addEventListener('mouseup', () => {
+      if (usingTouch) return;
+      endSwing();
+    });
 
-      const payload = {
-        type: 'swing',
-        power: maxAccel,
-        aim: aimGamma,
-        twist: relativeTwist
-      };
-
-      document.getElementById('status').textContent =
-        `送信: power=${payload.power.toFixed(1)}, aim=${payload.aim.toFixed(1)}°, twist=${payload.twist.toFixed(1)}°`;
-
-      if (conn && conn.open) {
-        conn.send(JSON.stringify(payload));
-      }
+    swingBtn.addEventListener('mouseleave', () => {
+      if (usingTouch) return;
+      endSwing();
     });
 
     document.getElementById('resetBtn').addEventListener('click', () => {

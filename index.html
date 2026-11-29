@@ -59,12 +59,12 @@
       }
 
       var buildUrl = "Build";
-      var loaderUrl = buildUrl + "/製作.loader.js";
+      var loaderUrl = buildUrl + "/web-golf-controller.loader.js";
       var config = {
         arguments: [],
-        dataUrl: buildUrl + "/製作.data.unityweb",
-        frameworkUrl: buildUrl + "/製作.framework.js.unityweb",
-        codeUrl: buildUrl + "/製作.wasm.unityweb",
+        dataUrl: buildUrl + "/web-golf-controller.data.unityweb",
+        frameworkUrl: buildUrl + "/web-golf-controller.framework.js.unityweb",
+        codeUrl: buildUrl + "/web-golf-controller.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
 
         // If you have a custom web site structure, or want to place multiple Unity build instances on the same page,
@@ -175,7 +175,8 @@
       peer.on('connection', (conn) => {
         conn.on('data', (data) => {
           if (window.unityInstance) {
-            window.unityInstance.SendMessage('GolfManager', 'OnSwingReceived', data);
+            const payload = typeof data === 'string' ? data : JSON.stringify(data);
+            window.unityInstance.SendMessage('GolfManager', 'OnSwingReceived', payload);
           }
         });
       });
