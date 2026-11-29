@@ -20,7 +20,7 @@
         top: 12px;
         left: 12px;
         z-index: 999;
-        width: 248px;
+        width: 276px;
         background: linear-gradient(155deg, rgba(11, 29, 22, 0.90), rgba(8, 19, 16, 0.94));
         border: 2px solid rgba(255, 213, 79, 0.72);
         border-radius: 14px;
@@ -99,12 +99,12 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 84px;
-        height: 84px;
+        width: 104px;
+        height: 104px;
         margin: 0 auto;
-        padding: 4px;
+        padding: 6px;
         background: #ffffff;
-        border-radius: 7px;
+        border-radius: 8px;
         box-sizing: border-box;
       }
       .qr-slot.connected .qr-code-box {
@@ -114,6 +114,7 @@
         display: block;
         width: 100% !important;
         height: 100% !important;
+        image-rendering: pixelated;
       }
       .qr-card-caption {
         margin-top: 6px;
@@ -673,26 +674,34 @@
         }
       });
 
-      const peer = new Peer();
+      function makeShortPeerId() {
+        const chars = '23456789abcdefghjkmnpqrstuvwxyz';
+        let s = 'g';
+        for (let i = 0; i < 5; i++) {
+          s += chars.charAt(Math.floor(Math.random() * chars.length));
+        }
+        return s;
+      }
 
-      peer.on('open', (id) => {
+      function renderLobbyQRCodes(id) {
         for (let p = 1; p <= 4; p++) {
           const qrContainer = document.getElementById('qrcode-' + p);
           if (!qrContainer) continue;
           qrContainer.innerHTML = '';
           const controllerUrl = new URL('controller.html', window.location.href);
-          controllerUrl.searchParams.set('id', id);
-          controllerUrl.searchParams.set('player', String(p));
+          controllerUrl.searchParams.set('i', id);
+          controllerUrl.searchParams.set('p', String(p));
 
           new QRCode(qrContainer, {
             text: controllerUrl.toString(),
-            width: 76,
-            height: 76
+            width: 92,
+            height: 92,
+            correctLevel: QRCode.CorrectLevel.L
           });
         }
-      });
+      }
 
-      peer.on('connection', (conn) => {
+      function handlePeerConnection(conn) {
         const registerPlayer = (pNum) => {
           const slot = Math.max(1, Math.min(4, parseInt(pNum, 10) || 1));
           const prev = playerConns.get(conn);
@@ -711,7 +720,6 @@
           const slot = playerConns.get(conn);
           playerConns.delete(conn);
 
-          // Check if another connection holds the same slot before clearing UI
           let stillUsed = false;
           playerConns.forEach((v) => { if (v === slot) stillUsed = true; });
           if (!stillUsed) {
@@ -746,7 +754,29 @@
             }
           });
         }
-      });
+      }
+
+      let activePeer = null;
+      function initPeer(attempt) {
+        const customId = attempt < 5 ? makeShortPeerId() : undefined;
+        const pInst = customId ? new Peer(customId) : new Peer();
+        activePeer = pInst;
+        let opened = false;
+
+        pInst.on('open', (id) => {
+          opened = true;
+          renderLobbyQRCodes(id);
+        });
+        pInst.on('connection', handlePeerConnection);
+        pInst.on('error', (err) => {
+          if (!opened && err && err.type === 'unavailable-id' && attempt < 5) {
+            try { pInst.destroy(); } catch (_) {}
+            initPeer(attempt + 1);
+          }
+        });
+      }
+
+      initPeer(0);
     </script>
   </body>
 </html>
