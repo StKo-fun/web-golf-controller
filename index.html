@@ -1312,7 +1312,7 @@
           windRowEl.classList.toggle('wind-mid', windSpd >= 3.5 && windSpd < 6.5);
           windRowEl.classList.toggle('wind-strong', windSpd >= 6.5);
         }
-        const onGreen = (state.surfaceType === 'Green');
+        const onGreen = !!state.onGreenLocked;
         const greenLockEl = document.getElementById('hud-green-lock');
         if (greenLockEl) greenLockEl.style.display = onGreen ? 'inline-block' : 'none';
 
@@ -1357,7 +1357,8 @@
         syncBgmPlayback();
 
         const participatingNums = participating.map((p) => p.playerNumber);
-        const sig = `${!!state.gameStarted}|${activeP}|${isFinal}|${isHoleSum}|${holeNum}|${totalHoles}|${onGreen}|${windSpd.toFixed(1)}|${Math.round(windDeg)}|${participatingNums.join(',')}`;
+        const curClubIdx = typeof state.clubIndex === 'number' ? state.clubIndex : 0;
+        const sig = `${!!state.gameStarted}|${activeP}|${isFinal}|${isHoleSum}|${holeNum}|${totalHoles}|${onGreen}|${curClubIdx}|${windSpd.toFixed(1)}|${Math.round(windDeg)}|${participatingNums.join(',')}`;
         if (sig !== lastTurnSignature) {
           lastTurnSignature = sig;
           latestTurnState = {
@@ -1369,6 +1370,7 @@
             holeNumber: holeNum,
             totalHoles: totalHoles,
             onGreen: onGreen,
+            clubIndex: curClubIdx,
             windSpeed: windSpd,
             windDirDeg: windDeg,
             participatingPlayers: participatingNums.length ? participatingNums : [1]

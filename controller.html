@@ -444,6 +444,17 @@
       nextHoleBtn.style.display = (playerSlot === 1 && !!turnState.isHoleSummary) ? 'block' : 'none';
 
       const holeTag = (turnState.holeNumber && turnState.totalHoles) ? `H${turnState.holeNumber}/${turnState.totalHoles} ・ ` : '';
+      const newHoleNum = turnState.holeNumber || 1;
+      const holeChanged = (newHoleNum !== lastHoleNumber) || (!currentGameStarted && lastHoleNumber !== 1);
+      if (holeChanged) {
+        lastHoleNumber = newHoleNum;
+        isOnGreenLocked = false;
+        currentClubIndex = 0; // Automatically reset to Driver (1W) on next hole / new round!
+        dialAimDeg = 0;
+        lastDetentIndex = 0;
+        renderAimDial();
+      }
+
       const windArrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
       const windTag = (typeof turnState.windSpeed === 'number')
         ? ` 🍃${turnState.windSpeed.toFixed(1)}m/s${windArrows[Math.round(((turnState.windDirDeg || 0) % 360) / 45) % 8]}`
@@ -467,12 +478,15 @@
         turnEl.style.color = '#b0bec5';
       } else {
         isMyTurn = (turnState.activePlayer === playerSlot);
+        // Only lock to Putter when ball is FIXED & stopped on the Green!
         isOnGreenLocked = isMyTurn && !!turnState.onGreen;
         if (isMyTurn) {
           turnEl.textContent = `${holeTag}あなたのターン！${windTag}`;
           turnEl.style.color = '#ffe082';
           if (isOnGreenLocked && currentClubIndex !== CLUBS.length - 1) {
             currentClubIndex = CLUBS.length - 1;
+            sendClubSelection();
+          } else if (holeChanged) {
             sendClubSelection();
           }
           if (!wasMyTurn && currentGameStarted) {
@@ -492,6 +506,7 @@
     }
 
     let isOnGreenLocked = false;
+    let lastHoleNumber = 1;
     applyPlayerBadge();
 
     function updateClubUI() {
