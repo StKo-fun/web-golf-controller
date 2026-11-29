@@ -231,6 +231,35 @@
       font-size: 14px;
       padding: 9px;
     }
+    #modeCard { display: none; }
+    #modeTitle { font-size: 12px; font-weight: bold; color: #ffe082; margin-bottom: 6px; text-align: center; }
+    #modeRow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .modeBtn {
+      margin-top: 0;
+      padding: 9px 0;
+      font-size: 14px;
+      font-weight: bold;
+      background: #1b2c26;
+      color: #cfd8dc;
+      border: 1.5px solid #2e4a40;
+      border-radius: 9px;
+    }
+    .modeBtn.active {
+      background: linear-gradient(135deg, #2e7d32, #43a047);
+      color: #fff;
+      border-color: #ffe082;
+      box-shadow: 0 0 8px rgba(255, 224, 130, 0.35);
+    }
+    #nextHoleBtn {
+      display: none;
+      margin-top: 10px;
+      background: linear-gradient(135deg, #1976d2, #0d47a1);
+      color: #fff;
+      border: 2px solid #ffe082;
+      font-size: 17px;
+      font-weight: bold;
+      padding: 13px;
+    }
   </style>
 </head>
 <body>
@@ -243,6 +272,14 @@
     <button id="connectBtn">センサー接続</button>
   </div>
   <div id="status">未接続（QR読込後に「センサー接続」をタップ）</div>
+
+  <div class="card" id="modeCard">
+    <div id="modeTitle">ラウンド数（プレイヤー1が選択）</div>
+    <div id="modeRow">
+      <button id="mode3Btn" class="modeBtn active" type="button" data-holes="3">3ホール</button>
+      <button id="mode9Btn" class="modeBtn" type="button" data-holes="9">9ホール</button>
+    </div>
+  </div>
 
   <div class="card">
     <div id="clubHeader">
@@ -277,6 +314,7 @@
     </div>
   </div>
 
+  <button id="nextHoleBtn" type="button">次のホールへ進む ▶</button>
   <button id="swingBtn">押しながら最後までスイング</button>
   <button id="resetBtn">ホールを最初からやり直す</button>
 
@@ -296,6 +334,7 @@
     const PLAYER_TEXT_COLORS = ['#ffffff', '#ffffff', '#1a1200', '#ffffff'];
 
     let currentClubIndex = 0;
+    let selectedHoleCount = 3;
     let dialAimDeg = 0;
     let lastAimSent = 0;
     let lastDetentIndex = 0;
@@ -336,37 +375,93 @@
     function applyPlayerBadge() {
       const badge = document.getElementById('playerBadge');
       const turnEl = document.getElementById('turnText');
+      const modeCard = document.getElementById('modeCard');
       badge.textContent = `プレイヤー ${playerSlot}`;
       badge.style.background = PLAYER_COLORS[playerSlot - 1];
       badge.style.color = PLAYER_TEXT_COLORS[playerSlot - 1];
       turnEl.textContent = (playerSlot === 1) ? '未接続 (P1)' : '未接続 (P1の開始後に順次交代)';
+      modeCard.style.display = (playerSlot === 1) ? 'block' : 'none';
     }
+
+    function sendRoundMode() {
+      if (playerSlot !== 1 || currentGameStarted) return;
+      if (conn && conn.open) {
+        conn.send(JSON.stringify({
+          type: 'set_mode',
+          holeCount: selectedHoleCount,
+          player: playerSlot
+        }));
+      }
+    }
+
+    function updateModeButtonsUI() {
+      document.querySelectorAll('.modeBtn').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.holes) === selectedHoleCount);
+      });
+    }
+
+    document.querySelectorAll('.modeBtn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (playerSlot !== 1 || currentGameStarted) return;
+        selectedHoleCount = Number(btn.dataset.holes) === 9 ? 9 : 3;
+        vibrateMs(14);
+        updateModeButtonsUI();
+        sendRoundMode();
+        document.getElementById('status').textContent = `ラウンド設定: ${selectedHoleCount}ホールに変更`;
+      });
+    });
+
+    document.getElementById('nextHoleBtn').addEventListener('click', () => {
+      if (playerSlot !== 1) return;
+      vibrateMs(18);
+      if (conn && conn.open) {
+        conn.send(JSON.stringify({ type: 'next_hole', player: playerSlot }));
+      }
+    });
 
     function updateTurnUI(turnState) {
       const turnEl = document.getElementById('turnText');
       const swingEl = document.getElementById('swingBtn');
+      const modeCard = document.getElementById('modeCard');
+      const nextHoleBtn = document.getElementById('nextHoleBtn');
       const wasMyTurn = isMyTurn;
 
       if (!turnState) {
         isMyTurn = (playerSlot === 1);
         swingEl.classList.toggle('turn-wait', !isMyTurn);
+        modeCard.style.display = (playerSlot === 1) ? 'block' : 'none';
+        nextHoleBtn.style.display = 'none';
         turnEl.textContent = isMyTurn ? 'あなたのターン' : 'P1のショット待ち';
         return;
       }
 
       currentGameStarted = !!turnState.gameStarted;
+      modeCard.style.display = (playerSlot === 1 && !currentGameStarted) ? 'block' : 'none';
+      if (turnState.totalHoles === 3 || turnState.totalHoles === 9) {
+        selectedHoleCount = turnState.totalHoles;
+        updateModeButtonsUI();
+      }
+      nextHoleBtn.style.display = (playerSlot === 1 && !!turnState.isHoleSummary) ? 'block' : 'none';
+
+      const holeTag = (turnState.holeNumber && turnState.totalHoles) ? `H${turnState.holeNumber}/${turnState.totalHoles} ・ ` : '';
       const participating = !Array.isArray(turnState.participatingPlayers) || turnState.participatingPlayers.includes(playerSlot);
 
-      if (turnState.goalReached) {
+      if (turnState.isHoleSummary) {
         isMyTurn = false;
-        turnEl.textContent = 'ホール終了！ランキング表示中';
+        turnEl.textContent = playerSlot === 1 ? `${holeTag}クリア！「次のホールへ」を押してください` : `${holeTag}クリア！ P1待機中`;
+        turnEl.style.color = '#ffe082';
+      } else if (turnState.goalReached) {
+        isMyTurn = false;
+        turnEl.textContent = '最終結果ランキング表示中！';
+        turnEl.style.color = '#ffe082';
       } else if (currentGameStarted && !participating) {
         isMyTurn = false;
         turnEl.textContent = '参加人数確定済み（観戦中）';
+        turnEl.style.color = '#b0bec5';
       } else {
         isMyTurn = (turnState.activePlayer === playerSlot);
         if (isMyTurn) {
-          turnEl.textContent = 'あなたのターン！';
+          turnEl.textContent = `${holeTag}あなたのターン！`;
           turnEl.style.color = '#ffe082';
           if (!wasMyTurn && currentGameStarted) {
             vibrateMs([30, 50, 30]);
@@ -375,7 +470,7 @@
             renderAimDial();
           }
         } else {
-          turnEl.textContent = `プレイヤー ${turnState.activePlayer} のターン`;
+          turnEl.textContent = `${holeTag}プレイヤー ${turnState.activePlayer} のターン`;
           turnEl.style.color = '#b0bec5';
         }
       }
@@ -732,6 +827,7 @@
         conn.on('open', () => {
           conn.send(JSON.stringify({ type: 'player_join', player: playerSlot }));
           if (playerSlot === 1) {
+            sendRoundMode();
             sendClubSelection();
             sendAim(true);
           }
