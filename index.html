@@ -136,6 +136,7 @@
             loadingContainer.style.display = "none";
           }
         }).then((unityInstance) => {
+                loadingContainer.style.display = "none";
                 window.unityInstance = unityInstance;
                 document.querySelector("#unity-fullscreen-button").onclick = () => {
                   unityInstance.SetFullscreen(1);
