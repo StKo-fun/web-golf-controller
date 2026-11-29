@@ -11,24 +11,67 @@
       -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
-    body { font-family: sans-serif; padding: 20px; touch-action: none; background: #121212; color: #fff; }
-    input, button { font-size: 18px; padding: 12px; width: 100%; box-sizing: border-box; margin-top: 10px; border-radius: 8px; }
+    body { font-family: sans-serif; padding: 16px; touch-action: none; background: #121212; color: #fff; margin: 0; }
+    input, button { font-size: 17px; padding: 11px; width: 100%; box-sizing: border-box; margin-top: 10px; border-radius: 8px; }
     input { background: #222; color: #fff; border: 1px solid #555; }
     #connectBtn { background: #1976d2; color: #fff; border: none; font-weight: bold; }
-    #swingBtn { height: 240px; background: #2e7d32; color: #fff; border: none; font-size: 22px; font-weight: bold; margin-top: 20px; }
+    #status { margin-top: 10px; padding: 10px; background: #1e1e1e; border-radius: 8px; font-size: 14px; line-height: 1.45; }
+    #clubBar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      background: #1b242c;
+      padding: 8px;
+      border-radius: 10px;
+      border: 1px solid #2e3b48;
+    }
+    #clubBar button {
+      width: auto;
+      min-width: 78px;
+      margin-top: 0;
+      padding: 10px 10px;
+      font-size: 14px;
+      font-weight: bold;
+      background: #37474f;
+      color: #fff;
+      border: none;
+    }
+    #clubInfo { flex: 1; text-align: center; }
+    #clubName { font-size: 16px; font-weight: bold; color: #fff59d; }
+    #clubSpec { font-size: 12px; color: #b0bec5; margin-top: 2px; }
+    #swingBtn { height: 220px; background: #2e7d32; color: #fff; border: none; font-size: 22px; font-weight: bold; margin-top: 14px; }
     #swingBtn.active { background: #1b5e20; }
-    #resetBtn { background: #ef6c00; color: #fff; border: none; font-weight: bold; margin-top: 14px; }
-    #status { margin-top: 12px; padding: 10px; background: #1e1e1e; border-radius: 8px; font-size: 15px; line-height: 1.5; }
+    #resetBtn { background: #ef6c00; color: #fff; border: none; font-weight: bold; margin-top: 12px; }
   </style>
 </head>
 <body>
   <input id="roomId" type="text" placeholder="PC画面の接続IDを入力">
   <button id="connectBtn">センサー許可 & 接続</button>
   <div id="status">未接続</div>
+
+  <div id="clubBar">
+    <button id="clubPrevBtn" type="button">◀ 音量+</button>
+    <div id="clubInfo">
+      <div id="clubName">ドライバー (1W)</div>
+      <div id="clubSpec">約185m / ロフト11°</div>
+    </div>
+    <button id="clubNextBtn" type="button">音量- ▶</button>
+  </div>
+
   <button id="swingBtn">押しながら最後までスイング</button>
-  <button id="resetBtn">ボール位置をリセット（暫定）</button>
+  <button id="resetBtn">ホールを最初からやり直す</button>
 
   <script>
+    const CLUBS = [
+      { id: 'Driver_1W', name: 'ドライバー (1W)', spec: '約185m / ロフト11°' },
+      { id: 'Iron_5I',   name: '5番アイアン (5I)', spec: '約150m / ロフト24°' },
+      { id: 'Iron_7I',   name: '7番アイアン (7I)', spec: '約130m / ロフト32°' },
+      { id: 'Wedge_PW',  name: 'ウェッジ (PW)',     spec: '約85m / ロフト46°' },
+      { id: 'Putter_PT', name: 'パター (PT)',       spec: 'グリーン用 / ロフト3°' }
+    ];
+
+    let currentClubIndex = 0;
     let conn = null;
     let isSwinging = false;
     let maxAccel = 0;
@@ -56,6 +99,48 @@
     const ADDRESS_SWING_ANGLE = 3.5;
     const POSE_SEND_INTERVAL_MS = 33; // 約30fpsでリアルタイム送信
 
+    function updateClubUI() {
+      const club = CLUBS[currentClubIndex];
+      document.getElementById('clubName').textContent = club.name;
+      document.getElementById('clubSpec').textContent = club.spec;
+    }
+
+    function sendClubSelection() {
+      if (conn && conn.open) {
+        conn.send(JSON.stringify({
+          type: 'select_club',
+          clubIndex: currentClubIndex
+        }));
+      }
+    }
+
+    function stepClub(delta) {
+      if (isSwinging) return;
+      currentClubIndex = (currentClubIndex + delta + CLUBS.length) % CLUBS.length;
+      updateClubUI();
+      sendClubSelection();
+      const club = CLUBS[currentClubIndex];
+      document.getElementById('status').textContent = `クラブ変更: ${club.name}（${club.spec}）`;
+    }
+
+    document.getElementById('clubPrevBtn').addEventListener('click', () => stepClub(-1));
+    document.getElementById('clubNextBtn').addEventListener('click', () => stepClub(1));
+
+    // Hardware Volume Up / Volume Down key support (+ keyboard Up/Down fallback)
+    window.addEventListener('keydown', (e) => {
+      const k = e.key || '';
+      const code = e.keyCode || 0;
+      if (k === 'AudioVolumeUp' || k === 'VolumeUp' || k === 'ArrowUp' || code === 175) {
+        e.preventDefault();
+        stepClub(-1);
+      } else if (k === 'AudioVolumeDown' || k === 'VolumeDown' || k === 'ArrowDown' || code === 174) {
+        e.preventDefault();
+        stepClub(1);
+      }
+    }, { passive: false });
+
+    updateClubUI();
+
     // W3C DeviceOrientation Z-X'-Y'' rotation matrix (device -> Earth: X=East, Y=North, Z=Up)
     function orientationMatrix(alphaDeg, betaDeg, gammaDeg) {
       const degToRad = Math.PI / 180;
@@ -74,7 +159,6 @@
       ];
     }
 
-    // Multiply A * B^T (for dR_w = R_curr * R_prev^T)
     function mulABt(A, B) {
       const out = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
       for (let i = 0; i < 3; i++) {
@@ -85,7 +169,6 @@
       return out;
     }
 
-    // Multiply A^T * B (for R_rel = R0^T * R_curr)
     function mulAtB(A, B) {
       const out = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
       for (let i = 0; i < 3; i++) {
@@ -96,7 +179,6 @@
       return out;
     }
 
-    // Convert 3x3 rotation matrix to quaternion {x, y, z, w}
     function matrixToQuat(m) {
       const trace = m[0][0] + m[1][1] + m[2][2];
       let qx, qy, qz, qw;
@@ -143,7 +225,8 @@
         resetHold: resetHold,
         swingAngle: swingAngle,
         aim: currentAim,
-        twist: currentTwist
+        twist: currentTwist,
+        clubIndex: currentClubIndex
       }));
     }
 
@@ -152,11 +235,9 @@
       isSwinging = true;
       swingBtn.classList.add('active');
 
-      // Capture current orientation as initial address position & reference direction
       R0 = orientationMatrix(latestAlpha, latestBeta, latestGamma);
       RPrev = R0;
 
-      // User's right horizontal vector from device +X axis (column 0 of R0), fallback to +Y (column 1)
       let rx = R0[0][0];
       let ry = R0[1][0];
       let rLen = Math.hypot(rx, ry);
@@ -173,12 +254,9 @@
       rx /= rLen;
       ry /= rLen;
 
-      // User's chest-forward horizontal unit vector: Z_Earth x r_user = (-ry, rx, 0)
       const fx = -ry;
       const fy = rx;
 
-      // Right-handed diagonal golf swing plane normal:
-      // normalize(-f_user * cos(35 deg) - (0, 0, 1) * sin(35 deg))
       const tiltRad = 35 * Math.PI / 180;
       const cosT = Math.cos(tiltRad);
       const sinT = Math.sin(tiltRad);
@@ -213,13 +291,12 @@
       sendPose(true, false);
 
       if (impactSent) {
-        document.getElementById('status').textContent = 'ショット完了！次のショットは再び押しながらスイングしてください';
+        document.getElementById('status').textContent = 'ショット完了！ボールが止まったら次のショットを打てます';
       } else {
         document.getElementById('status').textContent = 'アドレスに戻りました（押しながら振り上げ→振り切りで自動ショット）';
       }
     }
 
-    // URLクエリ ?id=... があれば自動入力
     const params = new URLSearchParams(window.location.search);
     const idFromUrl = params.get('id');
     if (idFromUrl) {
@@ -230,7 +307,6 @@
       const pcId = document.getElementById('roomId').value.trim();
       if (!pcId) return alert('接続IDを入力してください');
 
-      // iOS 13+ の DeviceMotion / DeviceOrientation 許可リクエスト
       if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
         const motionRes = await DeviceMotionEvent.requestPermission();
         if (motionRes !== 'granted') return alert('加速度センサーの許可が必要です');
@@ -246,7 +322,8 @@
       peer.on('open', () => {
         conn = peer.connect(pcId);
         conn.on('open', () => {
-          document.getElementById('status').textContent = '接続完了！ボタンを押しながら最後までスイングしてください';
+          sendClubSelection();
+          document.getElementById('status').textContent = '接続完了！音量±やボタンでクラブを選んでスイングしてください';
         });
         conn.on('close', () => {
           document.getElementById('status').textContent = '接続が切れました';
@@ -256,7 +333,6 @@
       if (!sensorsBound) {
         sensorsBound = true;
 
-        // 加速度センサー（スイングの強さ）
         window.addEventListener('devicemotion', (e) => {
           if (!isSwinging || impactSent || !e.acceleration) return;
           const a = e.acceleration;
@@ -264,7 +340,6 @@
           if (mag > maxAccel) maxAccel = mag;
         });
 
-        // 傾きセンサー（3D姿勢積分による右スイング計測・自動インパクト）
         window.addEventListener('deviceorientation', (e) => {
           const a = e.alpha || 0;
           const b = e.beta || 0;
@@ -287,7 +362,6 @@
           const dR = mulABt(RCurr, RPrev);
           RPrev = RCurr;
 
-          // Extract axis-angle vector dTheta_w (deg) from incremental world rotation dR
           let vx = 0.5 * (dR[2][1] - dR[1][2]);
           let vy = 0.5 * (dR[0][2] - dR[2][0]);
           let vz = 0.5 * (dR[1][0] - dR[0][1]);
@@ -301,7 +375,6 @@
 
           const deltaSwingDeg = (dThetaX * nSwing.x + dThetaY * nSwing.y + dThetaZ * nSwing.z) * 1.25;
 
-          // Gimbal-lock-free shaft twist around phone Y axis relative to initial R0
           const RRel = mulAtB(R0, RCurr);
           const q = matrixToQuat(RRel);
           let twistDeg = 2 * Math.atan2(q.y, q.w) * 180 / Math.PI;
@@ -320,7 +393,6 @@
               if (spd > maxDownswingSpeed) maxDownswingSpeed = spd;
             }
 
-            // Auto-Impact when passing through bottom (0 deg) after backswing
             if (peakBackswing >= 22 && prevAngle > 0 && swingAngle <= 0) {
               impactSent = true;
               minFollowThrough = swingAngle;
@@ -335,18 +407,18 @@
                 swingAngle: swingAngle,
                 power: shotPower,
                 aim: currentAim,
-                twist: currentTwist
+                twist: currentTwist,
+                clubIndex: currentClubIndex
               };
 
               document.getElementById('status').textContent =
-                `インパクト！自動で発射 (power=${shotPower.toFixed(1)}, aim=${currentAim.toFixed(1)}°, twist=${currentTwist.toFixed(1)}°)`;
+                `インパクト！(${CLUBS[currentClubIndex].name}: power=${shotPower.toFixed(1)}, aim=${currentAim.toFixed(1)}°)`;
 
               if (conn && conn.open) {
                 conn.send(JSON.stringify(payload));
               }
             }
           } else {
-            // Follow-through while still holding button: prevent fold-back toward backswing
             swingAngle = Math.max(-130, swingAngle + deltaSwingDeg);
             if (swingAngle < minFollowThrough) minFollowThrough = swingAngle;
             const upperCap = Math.min(-10, minFollowThrough + 25);
@@ -392,7 +464,7 @@
     document.getElementById('resetBtn').addEventListener('click', () => {
       if (conn && conn.open) {
         conn.send(JSON.stringify({ type: 'reset' }));
-        document.getElementById('status').textContent = 'ボール位置をリセットしました';
+        document.getElementById('status').textContent = 'ホールをリセットしました';
       } else {
         document.getElementById('status').textContent = '未接続のためリセットできません';
       }

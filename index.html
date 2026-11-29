@@ -156,6 +156,53 @@
       <div id="qrcode" style="margin-top:8px;"></div>
     </div>
 
+    <div id="golf-hud-top" style="position:fixed; top:12px; right:12px; background:rgba(12,18,24,0.82); color:#fff; padding:12px 16px; border-radius:10px; z-index:998; font-family:sans-serif; min-width:190px; line-height:1.55; box-shadow:0 2px 10px rgba(0,0,0,0.35); pointer-events:none;">
+      <div style="font-size:18px; font-weight:bold;">打数: <span id="hud-strokes">0</span> <span style="font-size:13px; color:#b0bec5;">(Par <span id="hud-par">4</span>)</span></div>
+      <div style="font-size:15px;">ピンまで: <strong id="hud-distance">--</strong></div>
+      <div style="font-size:14px; color:#a5d6a7;">ライ: <span id="hud-surface">ティー</span></div>
+    </div>
+
+    <div id="golf-hud-bottom" style="position:fixed; bottom:12px; right:12px; background:rgba(12,18,24,0.82); color:#fff; padding:12px 16px; border-radius:10px; z-index:998; font-family:sans-serif; max-width:300px; line-height:1.45; box-shadow:0 2px 10px rgba(0,0,0,0.35); pointer-events:none;">
+      <div style="font-size:16px; font-weight:bold; color:#fff59d;" id="hud-club-name">クラブ: ドライバー (1W)</div>
+      <div style="font-size:13px; color:#cfd8dc; margin-top:2px;" id="hud-club-specs">目安: 約185m / ロフト11°</div>
+      <div style="font-size:11px; color:#90a4ae; margin-top:4px;">スマホ音量± / Q・E / 1-5 で変更</div>
+    </div>
+
+    <div id="golf-goal-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:1000; align-items:center; justify-content:center; font-family:sans-serif;">
+      <div style="background:rgba(15,34,24,0.95); color:#fff; padding:28px 36px; border-radius:14px; text-align:center; border:2px solid #81c784; box-shadow:0 8px 28px rgba(0,0,0,0.5);">
+        <div id="hud-goal-title" style="font-size:32px; font-weight:bold; color:#fff59d;">カップイン！</div>
+        <div id="hud-goal-detail" style="font-size:20px; margin-top:10px;">4 打でゴール！</div>
+        <button id="hud-play-again-btn" style="margin-top:20px; padding:10px 26px; font-size:16px; font-weight:bold; border:none; border-radius:8px; background:#2e7d32; color:#fff; cursor:pointer;">もう一度プレイ</button>
+      </div>
+    </div>
+
+    <script>
+      window.updateGolfHud = function(state) {
+        if (!state) return;
+        document.getElementById('hud-strokes').textContent = state.strokes;
+        document.getElementById('hud-par').textContent = state.par;
+        document.getElementById('hud-distance').textContent = state.distanceText;
+        document.getElementById('hud-surface').textContent = state.surface;
+        document.getElementById('hud-club-name').textContent = 'クラブ: ' + state.clubName;
+        document.getElementById('hud-club-specs').textContent = state.clubSpecs;
+
+        const overlay = document.getElementById('golf-goal-overlay');
+        if (state.goalReached) {
+          document.getElementById('hud-goal-title').textContent = state.goalTitle || 'カップイン！';
+          document.getElementById('hud-goal-detail').textContent = state.goalDetail || '';
+          overlay.style.display = 'flex';
+        } else {
+          overlay.style.display = 'none';
+        }
+      };
+
+      document.getElementById('hud-play-again-btn').addEventListener('click', () => {
+        if (window.unityInstance) {
+          window.unityInstance.SendMessage('GolfManager', 'OnResetClicked', '');
+        }
+      });
+    </script>
+
     <script>
       const peer = new Peer();
 
