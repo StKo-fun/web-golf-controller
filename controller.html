@@ -444,25 +444,37 @@
       nextHoleBtn.style.display = (playerSlot === 1 && !!turnState.isHoleSummary) ? 'block' : 'none';
 
       const holeTag = (turnState.holeNumber && turnState.totalHoles) ? `H${turnState.holeNumber}/${turnState.totalHoles} ・ ` : '';
+      const windArrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+      const windTag = (typeof turnState.windSpeed === 'number')
+        ? ` 🍃${turnState.windSpeed.toFixed(1)}m/s${windArrows[Math.round(((turnState.windDirDeg || 0) % 360) / 45) % 8]}`
+        : '';
       const participating = !Array.isArray(turnState.participatingPlayers) || turnState.participatingPlayers.includes(playerSlot);
 
       if (turnState.isHoleSummary) {
         isMyTurn = false;
+        isOnGreenLocked = false;
         turnEl.textContent = playerSlot === 1 ? `${holeTag}クリア！「次のホールへ」を押してください` : `${holeTag}クリア！ P1待機中`;
         turnEl.style.color = '#ffe082';
       } else if (turnState.goalReached) {
         isMyTurn = false;
+        isOnGreenLocked = false;
         turnEl.textContent = '最終結果ランキング表示中！';
         turnEl.style.color = '#ffe082';
       } else if (currentGameStarted && !participating) {
         isMyTurn = false;
+        isOnGreenLocked = false;
         turnEl.textContent = '参加人数確定済み（観戦中）';
         turnEl.style.color = '#b0bec5';
       } else {
         isMyTurn = (turnState.activePlayer === playerSlot);
+        isOnGreenLocked = isMyTurn && !!turnState.onGreen;
         if (isMyTurn) {
-          turnEl.textContent = `${holeTag}あなたのターン！`;
+          turnEl.textContent = `${holeTag}あなたのターン！${windTag}`;
           turnEl.style.color = '#ffe082';
+          if (isOnGreenLocked && currentClubIndex !== CLUBS.length - 1) {
+            currentClubIndex = CLUBS.length - 1;
+            sendClubSelection();
+          }
           if (!wasMyTurn && currentGameStarted) {
             vibrateMs([30, 50, 30]);
             dialAimDeg = 0;
@@ -470,22 +482,32 @@
             renderAimDial();
           }
         } else {
-          turnEl.textContent = `${holeTag}プレイヤー ${turnState.activePlayer} のターン`;
+          turnEl.textContent = `${holeTag}プレイヤー ${turnState.activePlayer} のターン${windTag}`;
           turnEl.style.color = '#b0bec5';
         }
       }
 
+      updateClubUI();
       swingEl.classList.toggle('turn-wait', !isMyTurn);
     }
 
+    let isOnGreenLocked = false;
     applyPlayerBadge();
 
     function updateClubUI() {
+      const putterIdx = CLUBS.length - 1;
+      if (isOnGreenLocked) {
+        currentClubIndex = putterIdx;
+      }
       const club = CLUBS[currentClubIndex];
-      document.getElementById('clubName').textContent = club.name;
+      document.getElementById('clubName').textContent = isOnGreenLocked ? `${club.name}（グリーン専用）` : club.name;
       document.getElementById('clubSpec').textContent = club.spec;
       document.querySelectorAll('.clubPill').forEach((btn) => {
-        btn.classList.toggle('active', Number(btn.dataset.idx) === currentClubIndex);
+        const idx = Number(btn.dataset.idx);
+        const lockedOut = isOnGreenLocked && idx !== putterIdx;
+        btn.classList.toggle('active', idx === currentClubIndex);
+        btn.disabled = lockedOut;
+        btn.style.opacity = lockedOut ? '0.28' : '1';
       });
     }
 
@@ -501,7 +523,16 @@
 
     function selectClub(idx) {
       if (isSwinging) return;
-      currentClubIndex = (idx + CLUBS.length) % CLUBS.length;
+      const putterIdx = CLUBS.length - 1;
+      const nextIdx = (idx + CLUBS.length) % CLUBS.length;
+      if (isOnGreenLocked && nextIdx !== putterIdx) {
+        vibrateMs(16);
+        currentClubIndex = putterIdx;
+        updateClubUI();
+        document.getElementById('status').textContent = '⛳ グリーン内はパター専用です';
+        return;
+      }
+      currentClubIndex = nextIdx;
       updateClubUI();
       sendClubSelection();
       const club = CLUBS[currentClubIndex];

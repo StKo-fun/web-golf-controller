@@ -22,13 +22,24 @@
         z-index: 999;
         width: 276px;
         background: linear-gradient(155deg, rgba(11, 29, 22, 0.90), rgba(8, 19, 16, 0.94));
-        border: 2px solid rgba(255, 213, 79, 0.72);
+        border: 2px solid #ffd54f;
         border-radius: 14px;
         padding: 9px 10px 10px;
         color: #fff;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255,255,255,0.12);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), 0 0 14px rgba(255, 213, 79, 0.35), inset 0 1px 0 rgba(255,255,255,0.16);
         backdrop-filter: blur(6px);
         pointer-events: auto;
+        animation: goldBorderGlow 2.2s ease-in-out infinite;
+      }
+      @keyframes goldBorderGlow {
+        0%, 100% {
+          border-color: rgba(255, 213, 79, 0.72);
+          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.50), 0 0 8px rgba(255, 213, 79, 0.25), inset 0 0 6px rgba(255, 224, 130, 0.08);
+        }
+        50% {
+          border-color: #fff176;
+          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.52), 0 0 24px rgba(255, 224, 130, 0.78), inset 0 0 14px rgba(255, 241, 118, 0.24);
+        }
       }
       .qr-card-header {
         display: flex;
@@ -461,26 +472,49 @@
         pointer-events: auto;
       }
       .title-card {
+        position: relative;
+        overflow: hidden;
         max-width: 520px;
         text-align: center;
         padding: 26px 28px 24px;
         border-radius: 22px;
         background: linear-gradient(160deg, rgba(13, 36, 26, 0.90), rgba(8, 22, 17, 0.94));
-        border: 2px solid rgba(255, 213, 79, 0.80);
-        box-shadow: 0 18px 46px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        border: 2.5px solid #ffd54f;
         color: #fff;
+        animation: goldBorderGlow 2.2s ease-in-out infinite;
+      }
+      .title-card::after {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -75%;
+        width: 50%;
+        height: 200%;
+        background: linear-gradient(115deg, transparent 0%, rgba(255, 245, 157, 0.14) 50%, transparent 100%);
+        transform: rotate(18deg);
+        animation: goldSheen 4.4s ease-in-out infinite;
+        pointer-events: none;
+      }
+      @keyframes goldSheen {
+        0%, 60% { left: -75%; }
+        100% { left: 145%; }
       }
       .title-kicker {
         display: inline-block;
         padding: 4px 12px;
         border-radius: 999px;
         background: rgba(255, 213, 79, 0.16);
-        border: 1px solid rgba(255, 213, 79, 0.55);
+        border: 1.5px solid #ffd54f;
         color: #ffe082;
         font-size: 11px;
         font-weight: 800;
         letter-spacing: 0.14em;
         margin-bottom: 10px;
+        animation: goldPillGlow 2.2s ease-in-out infinite;
+      }
+      @keyframes goldPillGlow {
+        0%, 100% { border-color: rgba(255, 213, 79, 0.65); box-shadow: 0 0 4px rgba(255, 213, 79, 0.25); }
+        50% { border-color: #fff59d; box-shadow: 0 0 16px rgba(255, 224, 130, 0.72); }
       }
       .title-main {
         font-size: 32px;
@@ -523,22 +557,23 @@
         gap: 10px;
       }
       .title-mode-btn {
-        padding: 9px 18px;
+        padding: 10px 20px;
         border-radius: 12px;
-        border: 1.5px solid rgba(255, 213, 79, 0.72);
+        border: 2px solid #ffd54f;
         background: linear-gradient(145deg, #2e7d32, #1b5e20);
         color: #fff;
         font-size: 13px;
         font-weight: 800;
         cursor: pointer;
         transition: transform 0.12s, filter 0.12s;
+        animation: goldPillGlow 2.0s ease-in-out infinite;
       }
       .title-mode-btn:hover {
-        filter: brightness(1.12);
-        transform: translateY(-1px);
+        filter: brightness(1.15);
+        transform: translateY(-2px);
       }
 
-      /* Minimap Wind Row */
+      /* Minimap Wind Row & Strength Colors */
       .minimap-wind-row {
         display: flex;
         align-items: center;
@@ -547,10 +582,33 @@
         margin-bottom: 6px;
         border-radius: 8px;
         background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(129, 212, 250, 0.32);
+        border: 1px solid rgba(129, 212, 250, 0.35);
         font-size: 11px;
         font-weight: 800;
         color: #e1f5fe;
+        transition: border-color 0.3s, background 0.3s;
+      }
+      .minimap-wind-row.wind-mid {
+        border-color: rgba(255, 213, 79, 0.65);
+        background: rgba(255, 213, 79, 0.14);
+        color: #fff3c4;
+      }
+      .minimap-wind-row.wind-strong {
+        border-color: rgba(255, 112, 67, 0.85);
+        background: rgba(255, 87, 34, 0.22);
+        color: #ffccbc;
+      }
+      #hud-green-lock {
+        display: none;
+        margin-top: 3px;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: rgba(105, 240, 174, 0.18);
+        border: 1px solid #69f0ae;
+        color: #b9f6ca;
+        font-size: 10px;
+        font-weight: 800;
+        width: fit-content;
       }
       .wind-arrow-wrap {
         display: inline-flex;
@@ -691,6 +749,7 @@
           <div class="club-text-wrap">
             <div id="hud-club-name">ドライバー (1W)</div>
             <div id="hud-club-specs">目安: 約185m / ロフト11°</div>
+            <div id="hud-green-lock">⛳ グリーン上（パター専用）</div>
           </div>
         </div>
 
@@ -924,7 +983,7 @@
           playTone(390, 0.0, 0.065, 'triangle', 0.22, 210);
           playNoise(0.0, 0.025, 'bandpass', 900, 500, 1.6, 0.10);
         } else if (eventName === 'cup_in') {
-          // Hollow cup clatter + joyful fanfare chime
+          // Hollow cup clatter + joyful fanfare chime + soft gallery applause swell
           playTone(310, 0.00, 0.05, 'square', 0.12, 220);
           playTone(280, 0.06, 0.05, 'square', 0.10, 190);
           playTone(340, 0.12, 0.06, 'triangle', 0.12, 240);
@@ -933,6 +992,12 @@
           playTone(783.99, 0.42, 0.26, 'triangle', 0.24);
           playTone(1046.5, 0.54, 0.65, 'sine', 0.28);
           playTone(1318.5, 0.54, 0.65, 'sine', 0.16);
+          playNoise(0.35, 1.35, 'bandpass', 1200, 950, 0.7, 0.13);
+        } else if (eventName === 'club_click') {
+          playTone(920, 0.0, 0.045, 'triangle', 0.12, 540);
+          playNoise(0.0, 0.02, 'highpass', 2400, 1600, 1.2, 0.08);
+        } else if (eventName === 'ui_click') {
+          playTone(660, 0.0, 0.07, 'sine', 0.14, 880);
         } else if (eventName === 'water_splash') {
           playNoise(0.0, 0.42, 'lowpass', 1900, 260, 0.9, 0.34);
           playTone(260, 0.0, 0.22, 'sine', 0.16, 95);
@@ -1235,13 +1300,21 @@
         // Lobby stays hidden once P1 opens play, restores on reset / title
         lobbyPanel.style.display = state.gameStarted ? 'none' : 'block';
 
-        // Update Wind Indicator on Minimap
+        // Update Wind Indicator on Minimap with strength color coding
         const windSpd = typeof state.windSpeed === 'number' ? state.windSpeed : 0;
         const windDeg = typeof state.windDirDeg === 'number' ? state.windDirDeg : 0;
         const windSpdEl = document.getElementById('minimap-wind-speed');
         const windArrEl = document.getElementById('minimap-wind-arrow');
+        const windRowEl = document.querySelector('.minimap-wind-row');
         if (windSpdEl) windSpdEl.textContent = `${windSpd.toFixed(1)} m/s`;
         if (windArrEl) windArrEl.style.transform = `rotate(${Math.round(windDeg)}deg)`;
+        if (windRowEl) {
+          windRowEl.classList.toggle('wind-mid', windSpd >= 3.5 && windSpd < 6.5);
+          windRowEl.classList.toggle('wind-strong', windSpd >= 6.5);
+        }
+        const onGreen = (state.surfaceType === 'Green');
+        const greenLockEl = document.getElementById('hud-green-lock');
+        if (greenLockEl) greenLockEl.style.display = onGreen ? 'inline-block' : 'none';
 
         const activeP = state.activePlayer || 1;
         const activeBadge = document.getElementById('hud-active-player');
@@ -1284,7 +1357,7 @@
         syncBgmPlayback();
 
         const participatingNums = participating.map((p) => p.playerNumber);
-        const sig = `${!!state.gameStarted}|${activeP}|${isFinal}|${isHoleSum}|${holeNum}|${totalHoles}|${participatingNums.join(',')}`;
+        const sig = `${!!state.gameStarted}|${activeP}|${isFinal}|${isHoleSum}|${holeNum}|${totalHoles}|${onGreen}|${windSpd.toFixed(1)}|${Math.round(windDeg)}|${participatingNums.join(',')}`;
         if (sig !== lastTurnSignature) {
           lastTurnSignature = sig;
           latestTurnState = {
@@ -1295,6 +1368,9 @@
             isHoleSummary: isHoleSum,
             holeNumber: holeNum,
             totalHoles: totalHoles,
+            onGreen: onGreen,
+            windSpeed: windSpd,
+            windDirDeg: windDeg,
             participatingPlayers: participatingNums.length ? participatingNums : [1]
           };
           broadcastTurnState();
