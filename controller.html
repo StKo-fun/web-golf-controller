@@ -30,6 +30,33 @@
     input { background: #182622; color: #fff; border: 1px solid #304941; }
     #connectRow { display: flex; gap: 8px; align-items: stretch; }
     #connectRow input { flex: 1; margin-top: 0; }
+    #playerBar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    #playerBadge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 999px;
+      color: #fff;
+      background: #1976d2;
+    }
+    #turnText {
+      font-size: 12px;
+      font-weight: bold;
+      color: #a5d6a7;
+    }
     #connectBtn {
       width: auto;
       min-width: 120px;
@@ -190,6 +217,11 @@
       background: linear-gradient(180deg, #1b5e20 0%, #103b14 100%);
       border-color: #ffe082;
     }
+    #swingBtn.turn-wait {
+      opacity: 0.42;
+      filter: grayscale(0.55);
+      border-color: #546e7a;
+    }
     #resetBtn {
       background: #c65102;
       color: #fff;
@@ -202,6 +234,10 @@
   </style>
 </head>
 <body>
+  <div id="playerBar">
+    <span id="playerBadge">プレイヤー 1</span>
+    <span id="turnText">接続待ち</span>
+  </div>
   <div id="connectRow">
     <input id="roomId" type="text" placeholder="PC画面の接続ID">
     <button id="connectBtn">センサー接続</button>
@@ -253,11 +289,20 @@
       { id: 'Putter_PT', name: 'パター (PT)',       spec: 'グリーン用 / ロフト3°' }
     ];
 
+    const params = new URLSearchParams(window.location.search);
+    const idFromUrl = params.get('id');
+    const playerSlot = Math.max(1, Math.min(4, parseInt(params.get('player') || '1', 10) || 1));
+    const PLAYER_COLORS = ['#1976d2', '#d84315', '#f9a825', '#7b1fa2'];
+    const PLAYER_TEXT_COLORS = ['#ffffff', '#ffffff', '#1a1200', '#ffffff'];
+
     let currentClubIndex = 0;
     let dialAimDeg = 0;
     let lastAimSent = 0;
+    let lastDetentIndex = 0;
     let conn = null;
     let isSwinging = false;
+    let isMyTurn = (playerSlot === 1);
+    let currentGameStarted = false;
     let maxAccel = 0;
     let maxDownswingSpeed = 0;
     let latestAlpha = 0;
@@ -282,6 +327,64 @@
     const ADDRESS_SWING_ANGLE = 2.5;
     const POSE_SEND_INTERVAL_MS = 33;
 
+    function vibrateMs(pattern) {
+      if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+        try { navigator.vibrate(pattern); } catch (_) {}
+      }
+    }
+
+    function applyPlayerBadge() {
+      const badge = document.getElementById('playerBadge');
+      const turnEl = document.getElementById('turnText');
+      badge.textContent = `プレイヤー ${playerSlot}`;
+      badge.style.background = PLAYER_COLORS[playerSlot - 1];
+      badge.style.color = PLAYER_TEXT_COLORS[playerSlot - 1];
+      turnEl.textContent = (playerSlot === 1) ? '未接続 (P1)' : '未接続 (P1の開始後に順次交代)';
+    }
+
+    function updateTurnUI(turnState) {
+      const turnEl = document.getElementById('turnText');
+      const swingEl = document.getElementById('swingBtn');
+      const wasMyTurn = isMyTurn;
+
+      if (!turnState) {
+        isMyTurn = (playerSlot === 1);
+        swingEl.classList.toggle('turn-wait', !isMyTurn);
+        turnEl.textContent = isMyTurn ? 'あなたのターン' : 'P1のショット待ち';
+        return;
+      }
+
+      currentGameStarted = !!turnState.gameStarted;
+      const participating = !Array.isArray(turnState.participatingPlayers) || turnState.participatingPlayers.includes(playerSlot);
+
+      if (turnState.goalReached) {
+        isMyTurn = false;
+        turnEl.textContent = 'ホール終了！ランキング表示中';
+      } else if (currentGameStarted && !participating) {
+        isMyTurn = false;
+        turnEl.textContent = '参加人数確定済み（観戦中）';
+      } else {
+        isMyTurn = (turnState.activePlayer === playerSlot);
+        if (isMyTurn) {
+          turnEl.textContent = 'あなたのターン！';
+          turnEl.style.color = '#ffe082';
+          if (!wasMyTurn && currentGameStarted) {
+            vibrateMs([30, 50, 30]);
+            dialAimDeg = 0;
+            lastDetentIndex = 0;
+            renderAimDial();
+          }
+        } else {
+          turnEl.textContent = `プレイヤー ${turnState.activePlayer} のターン`;
+          turnEl.style.color = '#b0bec5';
+        }
+      }
+
+      swingEl.classList.toggle('turn-wait', !isMyTurn);
+    }
+
+    applyPlayerBadge();
+
     function updateClubUI() {
       const club = CLUBS[currentClubIndex];
       document.getElementById('clubName').textContent = club.name;
@@ -295,7 +398,8 @@
       if (conn && conn.open) {
         conn.send(JSON.stringify({
           type: 'select_club',
-          clubIndex: currentClubIndex
+          clubIndex: currentClubIndex,
+          player: playerSlot
         }));
       }
     }
@@ -356,12 +460,18 @@
       lastAimSent = now;
       conn.send(JSON.stringify({
         type: 'set_aim',
-        aim: dialAimDeg
+        aim: dialAimDeg,
+        player: playerSlot
       }));
     }
 
     function setDialAim(deg, forceSend = false) {
       dialAimDeg = Math.max(-60, Math.min(60, deg));
+      const newDetent = Math.round(dialAimDeg / 3);
+      if (newDetent !== lastDetentIndex) {
+        vibrateMs(newDetent === 0 ? 22 : 10);
+        lastDetentIndex = newDetent;
+      }
       renderAimDial();
       sendAim(forceSend);
     }
@@ -427,6 +537,8 @@
     window.addEventListener('mouseup', endDialDrag);
 
     document.getElementById('aimCenterBtn').addEventListener('click', () => {
+      vibrateMs(18);
+      lastDetentIndex = 0;
       setDialAim(0, true);
     });
     renderAimDial();
@@ -516,12 +628,18 @@
         swingAngle: swingAngle,
         aim: currentAim,
         twist: currentTwist,
-        clubIndex: currentClubIndex
+        clubIndex: currentClubIndex,
+        player: playerSlot
       }));
     }
 
     function startSwing() {
       if (isSwinging) return;
+      if (!isMyTurn) {
+        vibrateMs(40);
+        document.getElementById('status').textContent = '他のプレイヤーのターン中です。自分の番までお待ちください';
+        return;
+      }
       isSwinging = true;
       swingBtn.classList.add('active');
 
@@ -589,8 +707,6 @@
       }
     }
 
-    const params = new URLSearchParams(window.location.search);
-    const idFromUrl = params.get('id');
     if (idFromUrl) {
       document.getElementById('roomId').value = idFromUrl;
     }
@@ -614,12 +730,25 @@
       peer.on('open', () => {
         conn = peer.connect(pcId);
         conn.on('open', () => {
-          sendClubSelection();
-          sendAim(true);
-          document.getElementById('status').textContent = '接続完了！クラブや方向を選んでスイングしてください';
+          conn.send(JSON.stringify({ type: 'player_join', player: playerSlot }));
+          if (playerSlot === 1) {
+            sendClubSelection();
+            sendAim(true);
+          }
+          updateTurnUI(null);
+          document.getElementById('status').textContent = `プレイヤー${playerSlot} 接続完了！`;
+        });
+        conn.on('data', (msg) => {
+          try {
+            const parsed = typeof msg === 'string' ? JSON.parse(msg) : msg;
+            if (parsed && parsed.type === 'turn_state') {
+              updateTurnUI(parsed);
+            }
+          } catch (_) {}
         });
         conn.on('close', () => {
           document.getElementById('status').textContent = '接続が切れました';
+          document.getElementById('turnText').textContent = '切断中';
         });
       });
 
@@ -700,7 +829,8 @@
                 power: shotPower,
                 aim: currentAim,
                 twist: currentTwist,
-                clubIndex: currentClubIndex
+                clubIndex: currentClubIndex,
+                player: playerSlot
               };
 
               document.getElementById('status').textContent =
@@ -755,9 +885,10 @@
 
     document.getElementById('resetBtn').addEventListener('click', () => {
       dialAimDeg = 0;
+      lastDetentIndex = 0;
       renderAimDial();
       if (conn && conn.open) {
-        conn.send(JSON.stringify({ type: 'reset' }));
+        conn.send(JSON.stringify({ type: 'reset', player: playerSlot }));
         document.getElementById('status').textContent = 'ホールをリセットしました';
       } else {
         document.getElementById('status').textContent = '未接続のためリセットできません';
@@ -766,7 +897,10 @@
 
     window.addEventListener('beforeunload', () => {
       if (conn && conn.open) {
-        try { conn.close(); } catch (e) {}
+        try {
+          conn.send(JSON.stringify({ type: 'player_leave', player: playerSlot }));
+          conn.close();
+        } catch (e) {}
       }
     });
   </script>

@@ -14,21 +14,20 @@
         font-family: 'Segoe UI', 'Hiragino Sans', 'Meiryo', sans-serif;
       }
 
-      /* Game-style QR Connect Card (top-left inside Unity canvas) */
-      #qr-connect-card {
+      /* Multi-Player 2x2 QR Lobby Card (top-left inside Unity canvas) */
+      #qr-lobby-panel {
         position: absolute;
-        top: 14px;
-        left: 14px;
+        top: 12px;
+        left: 12px;
         z-index: 999;
+        width: 248px;
         background: linear-gradient(155deg, rgba(11, 29, 22, 0.90), rgba(8, 19, 16, 0.94));
         border: 2px solid rgba(255, 213, 79, 0.72);
         border-radius: 14px;
-        padding: 10px 12px 11px;
+        padding: 9px 10px 10px;
         color: #fff;
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.12);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255,255,255,0.12);
         backdrop-filter: blur(6px);
-        text-align: center;
-        width: 144px;
         pointer-events: auto;
       }
       .qr-card-header {
@@ -36,11 +35,11 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.03em;
         color: #ffe082;
-        margin-bottom: 8px;
+        margin-bottom: 7px;
       }
       .qr-pulse-dot {
         width: 8px;
@@ -54,28 +53,74 @@
         0%, 100% { transform: scale(0.9); opacity: 0.75; }
         50% { transform: scale(1.25); opacity: 1; }
       }
-      #qrcode {
+      #qr-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 7px;
+      }
+      .qr-slot {
+        background: rgba(255, 255, 255, 0.06);
+        border: 1.5px solid rgba(255, 255, 255, 0.16);
+        border-radius: 10px;
+        padding: 5px;
+        text-align: center;
+        transition: border-color 0.2s, background 0.2s;
+      }
+      .qr-slot.connected {
+        background: rgba(46, 125, 50, 0.24);
+        border-color: #69f0ae;
+      }
+      .qr-slot-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-size: 10px;
+        font-weight: 800;
+        margin-bottom: 4px;
+      }
+      .p-dot {
+        padding: 1px 6px;
+        border-radius: 999px;
+        color: #fff;
+        font-weight: 900;
+      }
+      .p-col-1 { background: #1976d2; }
+      .p-col-2 { background: #d84315; }
+      .p-col-3 { background: #f9a825; color: #1a1200; }
+      .p-col-4 { background: #7b1fa2; }
+      .qr-slot-state {
+        font-size: 9px;
+        color: #b0bec5;
+      }
+      .qr-slot.connected .qr-slot-state {
+        color: #69f0ae;
+      }
+      .qr-code-box {
         display: flex;
         align-items: center;
         justify-content: center;
-        width: 116px;
-        height: 116px;
+        width: 84px;
+        height: 84px;
         margin: 0 auto;
-        padding: 6px;
+        padding: 4px;
         background: #ffffff;
-        border-radius: 10px;
+        border-radius: 7px;
         box-sizing: border-box;
       }
-      #qrcode img, #qrcode canvas {
+      .qr-slot.connected .qr-code-box {
+        opacity: 0.28;
+      }
+      .qr-code-box img, .qr-code-box canvas {
         display: block;
         width: 100% !important;
         height: 100% !important;
       }
       .qr-card-caption {
-        margin-top: 7px;
-        font-size: 11px;
+        margin-top: 6px;
+        font-size: 10px;
         color: #c8e6c9;
         font-weight: 600;
+        text-align: center;
       }
 
       /* Brief connect/disconnect toast inside Unity canvas */
@@ -181,6 +226,36 @@
       .lie-Rough { background: #558b2f; color: #f1f8e9; }
       .lie-Bunker { background: #d4a017; color: #1a1200; }
       .lie-Green { background: #00acc1; color: #fff; }
+      .lie-Water { background: #0277bd; color: #e1f5fe; }
+
+      #hud-player-strip {
+        display: none;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 8px;
+        padding-top: 7px;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .player-chip {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 11px;
+        padding: 3px 7px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.05);
+        color: #cfd8dc;
+      }
+      .player-chip.active {
+        background: rgba(255, 213, 79, 0.22);
+        border: 1px solid rgba(255, 213, 79, 0.65);
+        color: #fff;
+        font-weight: 700;
+      }
+      .player-chip.holed {
+        opacity: 0.72;
+      }
 
       /* Bottom-Right Club Card (inside Unity canvas) */
       #golf-hud-bottom {
@@ -257,10 +332,38 @@
         color: #ffe082;
       }
       #hud-goal-detail {
-        font-size: 18px;
+        font-size: 16px;
         font-weight: 700;
         margin-top: 8px;
         color: #e8f5e9;
+      }
+      #hud-ranking-list {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        margin-top: 14px;
+        min-width: 280px;
+      }
+      .rank-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 12px;
+        border-radius: 10px;
+        background: rgba(255, 255, 255, 0.07);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        font-size: 14px;
+        font-weight: 700;
+      }
+      .rank-row.rank-1 {
+        background: linear-gradient(135deg, rgba(255, 213, 79, 0.28), rgba(255, 179, 0, 0.16));
+        border-color: #ffd54f;
+      }
+      .rank-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
       }
       #hud-play-again-btn {
         margin-top: 18px;
@@ -288,13 +391,30 @@
           </div>
         </div>
 
-        <div id="qr-connect-card">
+        <div id="qr-lobby-panel">
           <div class="qr-card-header">
             <span class="qr-pulse-dot"></span>
-            <span>スマホ接続</span>
+            <span>プレイヤー参加 (最大4人)</span>
           </div>
-          <div id="qrcode"></div>
-          <div class="qr-card-caption">QRを読み取って接続</div>
+          <div id="qr-grid">
+            <div class="qr-slot" id="qr-slot-1">
+              <div class="qr-slot-head"><span class="p-dot p-col-1">P1</span><span class="qr-slot-state" id="qr-state-1">待機中</span></div>
+              <div class="qr-code-box" id="qrcode-1"></div>
+            </div>
+            <div class="qr-slot" id="qr-slot-2">
+              <div class="qr-slot-head"><span class="p-dot p-col-2">P2</span><span class="qr-slot-state" id="qr-state-2">待機中</span></div>
+              <div class="qr-code-box" id="qrcode-2"></div>
+            </div>
+            <div class="qr-slot" id="qr-slot-3">
+              <div class="qr-slot-head"><span class="p-dot p-col-3">P3</span><span class="qr-slot-state" id="qr-state-3">待機中</span></div>
+              <div class="qr-code-box" id="qrcode-3"></div>
+            </div>
+            <div class="qr-slot" id="qr-slot-4">
+              <div class="qr-slot-head"><span class="p-dot p-col-4">P4</span><span class="qr-slot-state" id="qr-state-4">待機中</span></div>
+              <div class="qr-code-box" id="qrcode-4"></div>
+            </div>
+          </div>
+          <div class="qr-card-caption">P1が打ち始めると参加人数が確定します</div>
         </div>
 
         <div id="connect-toast"></div>
@@ -302,6 +422,7 @@
         <div id="golf-hud-top">
           <div class="hud-hole-row">
             <span class="hud-hole-badge">HOLE 1</span>
+            <span id="hud-active-player" class="p-dot p-col-1">P1 ターン</span>
             <span class="hud-par-text">PAR <span id="hud-par">4</span></span>
           </div>
           <div class="hud-stroke-row">
@@ -312,6 +433,7 @@
             <span class="hud-dist-text">⛳ <span id="hud-distance">185.0 m</span></span>
             <span id="hud-surface" class="hud-lie-badge lie-Tee">ティー</span>
           </div>
+          <div id="hud-player-strip"></div>
         </div>
 
         <div id="golf-hud-bottom">
@@ -325,7 +447,8 @@
         <div id="golf-goal-overlay">
           <div class="goal-modal">
             <div id="hud-goal-title">カップイン！</div>
-            <div id="hud-goal-detail">4 打でゴール！</div>
+            <div id="hud-goal-detail"></div>
+            <div id="hud-ranking-list"></div>
             <button id="hud-play-again-btn">もう一度プレイ</button>
           </div>
         </div>
@@ -417,6 +540,47 @@
     </script>
 
     <script>
+      const lobbyPanel = document.getElementById('qr-lobby-panel');
+      const toastEl = document.getElementById('connect-toast');
+      let toastTimer = null;
+      let lastBannerToast = '';
+      let lastTurnSignature = '';
+      let latestTurnState = {
+        type: 'turn_state',
+        gameStarted: false,
+        activePlayer: 1,
+        goalReached: false,
+        participatingPlayers: [1]
+      };
+      const playerConns = new Map();
+
+      function showToast(msg) {
+        if (!msg) return;
+        toastEl.textContent = msg;
+        toastEl.style.display = 'block';
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.style.display = 'none';
+        }, 2800);
+      }
+
+      function setSlotVisual(playerNum, isConnected) {
+        const slotEl = document.getElementById('qr-slot-' + playerNum);
+        const stateEl = document.getElementById('qr-state-' + playerNum);
+        if (!slotEl || !stateEl) return;
+        slotEl.classList.toggle('connected', isConnected);
+        stateEl.textContent = isConnected ? '✓ 接続済' : '待機中';
+      }
+
+      function broadcastTurnState() {
+        const payload = JSON.stringify(latestTurnState);
+        playerConns.forEach((_, conn) => {
+          if (conn && conn.open) {
+            try { conn.send(payload); } catch (_) {}
+          }
+        });
+      }
+
       window.updateGolfHud = function(state) {
         if (!state) return;
         document.getElementById('hud-strokes').textContent = state.strokes;
@@ -435,10 +599,68 @@
         document.getElementById('hud-club-name').textContent = state.clubName;
         document.getElementById('hud-club-specs').textContent = state.clubSpecs;
 
+        // Lobby stays hidden once P1 opens play, restores on reset
+        lobbyPanel.style.display = state.gameStarted ? 'none' : 'block';
+
+        const activeP = state.activePlayer || 1;
+        const activeBadge = document.getElementById('hud-active-player');
+        activeBadge.textContent = 'P' + activeP + ' ターン';
+        activeBadge.className = 'p-dot p-col-' + activeP;
+
+        const stripEl = document.getElementById('hud-player-strip');
+        const players = Array.isArray(state.players) ? state.players : [];
+        const participating = players.filter((p) => p.participating);
+        if (state.gameStarted && participating.length > 1) {
+          stripEl.style.display = 'flex';
+          stripEl.innerHTML = '';
+          participating.forEach((p) => {
+            const chip = document.createElement('div');
+            chip.className = 'player-chip' + (p.playerNumber === activeP && !state.goalReached ? ' active' : '') + (p.holedOut ? ' holed' : '');
+            chip.innerHTML = `<span><span class="p-dot p-col-${p.playerNumber}">P${p.playerNumber}</span></span><span>${p.strokes}打 ・ ${p.distanceText}</span>`;
+            stripEl.appendChild(chip);
+          });
+        } else {
+          stripEl.style.display = 'none';
+        }
+
+        if (state.bannerToast && state.bannerToast !== lastBannerToast) {
+          lastBannerToast = state.bannerToast;
+          showToast(state.bannerToast);
+        } else if (!state.bannerToast) {
+          lastBannerToast = '';
+        }
+
+        const participatingNums = participating.map((p) => p.playerNumber);
+        const sig = `${!!state.gameStarted}|${activeP}|${!!state.goalReached}|${participatingNums.join(',')}`;
+        if (sig !== lastTurnSignature) {
+          lastTurnSignature = sig;
+          latestTurnState = {
+            type: 'turn_state',
+            gameStarted: !!state.gameStarted,
+            activePlayer: activeP,
+            goalReached: !!state.goalReached,
+            participatingPlayers: participatingNums.length ? participatingNums : [1]
+          };
+          broadcastTurnState();
+        }
+
         const overlay = document.getElementById('golf-goal-overlay');
+        const rankingEl = document.getElementById('hud-ranking-list');
         if (state.goalReached) {
           document.getElementById('hud-goal-title').textContent = state.goalTitle || 'カップイン！';
           document.getElementById('hud-goal-detail').textContent = state.goalDetail || '';
+          rankingEl.innerHTML = '';
+          if (participating.length > 0) {
+            const sorted = [...participating].sort((a, b) => (a.rank - b.rank) || (a.playerNumber - b.playerNumber));
+            const medals = ['🥇', '🥈', '🥉', '4位'];
+            sorted.forEach((p) => {
+              const row = document.createElement('div');
+              row.className = 'rank-row' + (p.rank === 1 ? ' rank-1' : '');
+              const medal = medals[Math.min(3, Math.max(0, (p.rank || 1) - 1))];
+              row.innerHTML = `<span class="rank-left"><span>${medal} ${p.rank}位</span><span class="p-dot p-col-${p.playerNumber}">プレイヤー${p.playerNumber}</span></span><span>${p.strokes}打 (${p.scoreLabel})</span>`;
+              rankingEl.appendChild(row);
+            });
+          }
           overlay.style.display = 'flex';
         } else {
           overlay.style.display = 'none';
@@ -451,65 +673,63 @@
         }
       });
 
-      const qrCard = document.getElementById('qr-connect-card');
-      const toastEl = document.getElementById('connect-toast');
-      let toastTimer = null;
-      const activeConns = new Set();
-
-      function showToast(msg) {
-        toastEl.textContent = msg;
-        toastEl.style.display = 'block';
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => {
-          toastEl.style.display = 'none';
-        }, 2600);
-      }
-
-      function syncQrVisibility() {
-        qrCard.style.display = activeConns.size > 0 ? 'none' : 'block';
-      }
-
       const peer = new Peer();
 
       peer.on('open', (id) => {
-        const qrContainer = document.getElementById('qrcode');
-        qrContainer.innerHTML = '';
-        const controllerUrl = new URL('controller.html', window.location.href);
-        controllerUrl.searchParams.set('id', id);
+        for (let p = 1; p <= 4; p++) {
+          const qrContainer = document.getElementById('qrcode-' + p);
+          if (!qrContainer) continue;
+          qrContainer.innerHTML = '';
+          const controllerUrl = new URL('controller.html', window.location.href);
+          controllerUrl.searchParams.set('id', id);
+          controllerUrl.searchParams.set('player', String(p));
 
-        new QRCode(qrContainer, {
-          text: controllerUrl.toString(),
-          width: 104,
-          height: 104
-        });
+          new QRCode(qrContainer, {
+            text: controllerUrl.toString(),
+            width: 76,
+            height: 76
+          });
+        }
       });
 
       peer.on('connection', (conn) => {
-        let markedConnected = false;
-
-        const markConnected = () => {
-          if (markedConnected) return;
-          markedConnected = true;
-          activeConns.add(conn);
-          syncQrVisibility();
-          showToast('スマホ接続完了！');
+        const registerPlayer = (pNum) => {
+          const slot = Math.max(1, Math.min(4, parseInt(pNum, 10) || 1));
+          const prev = playerConns.get(conn);
+          playerConns.set(conn, slot);
+          setSlotVisual(slot, true);
+          if (prev !== slot) {
+            showToast(`プレイヤー${slot} が接続しました`);
+          }
+          if (conn.open) {
+            try { conn.send(JSON.stringify(latestTurnState)); } catch (_) {}
+          }
         };
 
         const markDisconnected = () => {
-          if (activeConns.delete(conn)) {
-            syncQrVisibility();
-            if (activeConns.size === 0) {
-              showToast('スマホが切断されました');
+          if (!playerConns.has(conn)) return;
+          const slot = playerConns.get(conn);
+          playerConns.delete(conn);
+
+          // Check if another connection holds the same slot before clearing UI
+          let stillUsed = false;
+          playerConns.forEach((v) => { if (v === slot) stillUsed = true; });
+          if (!stillUsed) {
+            setSlotVisual(slot, false);
+            if (window.unityInstance) {
+              window.unityInstance.SendMessage('GolfManager', 'OnSwingReceived', JSON.stringify({ type: 'player_leave', player: slot }));
             }
           }
         };
 
-        if (conn.open) {
-          markConnected();
-        }
-        conn.on('open', markConnected);
         conn.on('data', (data) => {
-          markConnected();
+          let parsed = data;
+          if (typeof data === 'string') {
+            try { parsed = JSON.parse(data); } catch (_) { parsed = null; }
+          }
+          if (parsed && parsed.player) {
+            registerPlayer(parsed.player);
+          }
           if (window.unityInstance) {
             const payload = typeof data === 'string' ? data : JSON.stringify(data);
             window.unityInstance.SendMessage('GolfManager', 'OnSwingReceived', payload);
