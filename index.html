@@ -727,14 +727,36 @@
         // Fairway corridor
         strokeSpline(map.fairwayHalfWidth || 18, '#44ad4b', null);
 
-        // Water Hazard Pond with stone coping border
-        if (map.hasPond) {
+        // Water Hazard Ponds with stone coping borders
+        const pxArr = map.pondX || [];
+        const pzArr = map.pondZ || [];
+        const prxArr = map.pondRx || [];
+        const przArr = map.pondRz || [];
+        for (let i = 0; i < pxArr.length; i++) {
           ctx.save();
           ctx.beginPath();
-          ctx.ellipse(toX(map.pondX), toY(map.pondZ), map.pondRx * scale, map.pondRz * scale, 0, 0, Math.PI * 2);
+          ctx.ellipse(toX(pxArr[i]), toY(pzArr[i]), Math.max(2, prxArr[i] * scale), Math.max(2, przArr[i] * scale), 0, 0, Math.PI * 2);
           ctx.fillStyle = '#1a7aa0';
           ctx.fill();
-          ctx.lineWidth = 2.2;
+          ctx.lineWidth = 2.0;
+          ctx.strokeStyle = '#c2b59b';
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Stepping-stone Islands & Island Greens on top of lakes
+        const ixArr = map.islandX || [];
+        const izArr = map.islandZ || [];
+        const irxArr = map.islandRx || [];
+        const irzArr = map.islandRz || [];
+        const igArr = map.islandIsGreen || [];
+        for (let i = 0; i < ixArr.length; i++) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(toX(ixArr[i]), toY(izArr[i]), Math.max(3, irxArr[i] * scale), Math.max(3, irzArr[i] * scale), 0, 0, Math.PI * 2);
+          ctx.fillStyle = igArr[i] ? '#67eb6e' : '#44ad4b';
+          ctx.fill();
+          ctx.lineWidth = 1.8;
           ctx.strokeStyle = '#c2b59b';
           ctx.stroke();
           ctx.restore();
