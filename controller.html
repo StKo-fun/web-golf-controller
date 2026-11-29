@@ -840,6 +840,18 @@
             const parsed = typeof msg === 'string' ? JSON.parse(msg) : msg;
             if (parsed && parsed.type === 'turn_state') {
               updateTurnUI(parsed);
+            } else if (parsed && parsed.type === 'impact_vibrate') {
+              if (parsed.clubType === 'impact_driver') {
+                vibrateMs([75, 25, 115]);
+              } else if (parsed.clubType === 'impact_iron') {
+                vibrateMs([55, 20, 70]);
+              } else if (parsed.clubType === 'impact_putt') {
+                vibrateMs(32);
+              } else if (parsed.clubType === 'cup_in') {
+                vibrateMs([50, 35, 50, 35, 130]);
+              } else {
+                vibrateMs(65);
+              }
             }
           } catch (_) {}
         });

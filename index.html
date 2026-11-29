@@ -685,7 +685,9 @@
         </div>
 
         <div id="golf-hud-bottom" style="display:none;">
-          <div id="hud-club-badge" class="club-badge club-1W">1W</div>
+          <div id="hud-club-badge" class="club-badge club-1W" style="padding:2px;overflow:hidden;background:radial-gradient(circle at 35% 30%, #2b4a3e, #0d1f18);border:1.5px solid rgba(255,213,79,0.72);">
+            <img id="hud-club-icon" src="TemplateData/club_1W.png" alt="1W" style="width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.65));">
+          </div>
           <div class="club-text-wrap">
             <div id="hud-club-name">ドライバー (1W)</div>
             <div id="hud-club-specs">目安: 約185m / ロフト11°</div>
@@ -841,7 +843,20 @@
       });
 
       window.playGolfSfx = function(eventName) {
-        if (audioMuted || !eventName) return;
+        if (!eventName) return;
+
+        // Trigger haptic vibration on active player's smartphone when ball launches or cups in!
+        if (eventName === 'impact_driver' || eventName === 'impact_iron' || eventName === 'impact_putt' || eventName === 'cup_in') {
+          const targetSlot = latestTurnState.activePlayer || 1;
+          const vibPayload = JSON.stringify({ type: 'impact_vibrate', clubType: eventName });
+          playerConns.forEach((slot, conn) => {
+            if (conn && conn.open && (slot === targetSlot || eventName === 'cup_in')) {
+              try { conn.send(vibPayload); } catch (_) {}
+            }
+          });
+        }
+
+        if (audioMuted) return;
         const ctx = ensureAudioContext();
         if (!ctx) return;
         const now = ctx.currentTime;
@@ -1197,8 +1212,15 @@
 
         const code = state.clubCode || '1W';
         const badgeEl = document.getElementById('hud-club-badge');
-        badgeEl.textContent = code;
         badgeEl.className = 'club-badge club-' + code;
+        const iconEl = document.getElementById('hud-club-icon');
+        if (iconEl) {
+          const targetSrc = `TemplateData/club_${code}.png`;
+          if (iconEl.getAttribute('src') !== targetSrc) {
+            iconEl.setAttribute('src', targetSrc);
+            iconEl.setAttribute('alt', code);
+          }
+        }
 
         document.getElementById('hud-club-name').textContent = state.clubName;
         document.getElementById('hud-club-specs').textContent = state.clubSpecs;
