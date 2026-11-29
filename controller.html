@@ -6,57 +6,239 @@
   <title>Golf Controller</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <style>
+    * { box-sizing: border-box; }
     body, button {
       user-select: none;
       -webkit-user-select: none;
       -webkit-touch-callout: none;
     }
-    body { font-family: sans-serif; padding: 16px; touch-action: none; background: #121212; color: #fff; margin: 0; }
-    input, button { font-size: 17px; padding: 11px; width: 100%; box-sizing: border-box; margin-top: 10px; border-radius: 8px; }
-    input { background: #222; color: #fff; border: 1px solid #555; }
-    #connectBtn { background: #1976d2; color: #fff; border: none; font-weight: bold; }
-    #status { margin-top: 10px; padding: 10px; background: #1e1e1e; border-radius: 8px; font-size: 14px; line-height: 1.45; }
-    #clubBar {
+    body {
+      font-family: 'Segoe UI', 'Hiragino Sans', sans-serif;
+      padding: 14px;
+      touch-action: none;
+      background: linear-gradient(180deg, #0b1612 0%, #101e1a 100%);
+      color: #fff;
+      margin: 0;
+    }
+    input, button {
+      font-size: 16px;
+      padding: 10px;
+      width: 100%;
+      margin-top: 8px;
+      border-radius: 10px;
+    }
+    input { background: #182622; color: #fff; border: 1px solid #304941; }
+    #connectRow { display: flex; gap: 8px; align-items: stretch; }
+    #connectRow input { flex: 1; margin-top: 0; }
+    #connectBtn {
+      width: auto;
+      min-width: 120px;
+      margin-top: 0;
+      background: linear-gradient(135deg, #1976d2, #0d47a1);
+      color: #fff;
+      border: none;
+      font-weight: bold;
+    }
+    #status {
+      margin-top: 8px;
+      padding: 8px 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.4;
+      color: #cfd8dc;
+    }
+
+    /* Club Selector */
+    .card {
+      margin-top: 10px;
+      background: rgba(20, 34, 29, 0.92);
+      border: 1px solid rgba(129, 199, 132, 0.25);
+      border-radius: 14px;
+      padding: 10px;
+    }
+    #clubHeader {
       display: flex;
       align-items: center;
       gap: 8px;
-      margin-top: 12px;
-      background: #1b242c;
-      padding: 8px;
-      border-radius: 10px;
-      border: 1px solid #2e3b48;
     }
-    #clubBar button {
-      width: auto;
-      min-width: 78px;
+    .arrowBtn {
+      width: 48px;
       margin-top: 0;
-      padding: 10px 10px;
-      font-size: 14px;
+      padding: 10px 0;
+      font-size: 18px;
       font-weight: bold;
-      background: #37474f;
-      color: #fff;
-      border: none;
+      background: #263d35;
+      color: #e8f5e9;
+      border: 1px solid rgba(255,255,255,0.12);
     }
     #clubInfo { flex: 1; text-align: center; }
-    #clubName { font-size: 16px; font-weight: bold; color: #fff59d; }
-    #clubSpec { font-size: 12px; color: #b0bec5; margin-top: 2px; }
-    #swingBtn { height: 220px; background: #2e7d32; color: #fff; border: none; font-size: 22px; font-weight: bold; margin-top: 14px; }
-    #swingBtn.active { background: #1b5e20; }
-    #resetBtn { background: #ef6c00; color: #fff; border: none; font-weight: bold; margin-top: 12px; }
+    #clubName { font-size: 16px; font-weight: bold; color: #ffe082; }
+    #clubSpec { font-size: 11px; color: #b0bec5; margin-top: 2px; }
+    #clubPills {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .clubPill {
+      margin-top: 0;
+      padding: 7px 0;
+      font-size: 13px;
+      font-weight: bold;
+      background: #1b2c26;
+      color: #a5d6a7;
+      border: 1px solid #2e4a40;
+      border-radius: 8px;
+    }
+    .clubPill.active {
+      background: linear-gradient(135deg, #2e7d32, #43a047);
+      color: #fff;
+      border-color: #ffe082;
+      box-shadow: 0 0 8px rgba(255, 224, 130, 0.35);
+    }
+
+    /* Aim Dial */
+    #aimCard {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    #aimDial {
+      position: relative;
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #1e332c 0%, #0d1a16 74%, #284339 100%);
+      border: 3px solid #66bb6a;
+      box-shadow: inset 0 0 14px rgba(0,0,0,0.65), 0 2px 10px rgba(0,0,0,0.4);
+      flex-shrink: 0;
+      touch-action: none;
+    }
+    #aimDial::before {
+      content: '';
+      position: absolute;
+      inset: 8px;
+      border-radius: 50%;
+      border: 1px dashed rgba(255,255,255,0.22);
+      pointer-events: none;
+    }
+    #dialNeedle {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 6px;
+      height: 46px;
+      margin-left: -3px;
+      margin-top: -46px;
+      transform-origin: 50% 100%;
+      background: linear-gradient(180deg, #ffe082 0%, #ffb300 100%);
+      border-radius: 4px;
+      pointer-events: none;
+      box-shadow: 0 0 6px rgba(255, 224, 130, 0.6);
+    }
+    #dialKnob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      margin-left: -9px;
+      margin-top: -9px;
+      border-radius: 50%;
+      background: #fff;
+      border: 3px solid #2e7d32;
+      pointer-events: none;
+    }
+    .dialLabelL, .dialLabelR {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      color: #90a4ae;
+      font-weight: bold;
+      pointer-events: none;
+    }
+    .dialLabelL { left: 7px; }
+    .dialLabelR { right: 7px; }
+    #aimMeta { flex: 1; }
+    #aimTitle { font-size: 12px; color: #a5d6a7; font-weight: bold; }
+    #aimReadout { font-size: 20px; font-weight: bold; color: #ffe082; margin-top: 3px; }
+    #aimHint { font-size: 11px; color: #90a4ae; margin-top: 2px; }
+    #aimCenterBtn {
+      margin-top: 8px;
+      padding: 7px 10px;
+      font-size: 13px;
+      font-weight: bold;
+      background: #263d35;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+
+    #swingBtn {
+      height: 175px;
+      background: linear-gradient(180deg, #2e7d32 0%, #1b5e20 100%);
+      color: #fff;
+      border: 2px solid #81c784;
+      font-size: 20px;
+      font-weight: bold;
+      margin-top: 12px;
+      box-shadow: 0 4px 14px rgba(46, 125, 50, 0.45);
+    }
+    #swingBtn.active {
+      background: linear-gradient(180deg, #1b5e20 0%, #103b14 100%);
+      border-color: #ffe082;
+    }
+    #resetBtn {
+      background: #c65102;
+      color: #fff;
+      border: none;
+      font-weight: bold;
+      margin-top: 10px;
+      font-size: 14px;
+      padding: 9px;
+    }
   </style>
 </head>
 <body>
-  <input id="roomId" type="text" placeholder="PC画面の接続IDを入力">
-  <button id="connectBtn">センサー許可 & 接続</button>
-  <div id="status">未接続</div>
+  <div id="connectRow">
+    <input id="roomId" type="text" placeholder="PC画面の接続ID">
+    <button id="connectBtn">センサー接続</button>
+  </div>
+  <div id="status">未接続（QR読込後に「センサー接続」をタップ）</div>
 
-  <div id="clubBar">
-    <button id="clubPrevBtn" type="button">◀ 音量+</button>
-    <div id="clubInfo">
-      <div id="clubName">ドライバー (1W)</div>
-      <div id="clubSpec">約185m / ロフト11°</div>
+  <div class="card">
+    <div id="clubHeader">
+      <button id="clubPrevBtn" class="arrowBtn" type="button">◀</button>
+      <div id="clubInfo">
+        <div id="clubName">ドライバー (1W)</div>
+        <div id="clubSpec">約185m / ロフト11°</div>
+      </div>
+      <button id="clubNextBtn" class="arrowBtn" type="button">▶</button>
     </div>
-    <button id="clubNextBtn" type="button">音量- ▶</button>
+    <div id="clubPills">
+      <button class="clubPill active" type="button" data-idx="0">1W</button>
+      <button class="clubPill" type="button" data-idx="1">5I</button>
+      <button class="clubPill" type="button" data-idx="2">7I</button>
+      <button class="clubPill" type="button" data-idx="3">PW</button>
+      <button class="clubPill" type="button" data-idx="4">PT</button>
+    </div>
+  </div>
+
+  <div class="card" id="aimCard">
+    <div id="aimDial">
+      <span class="dialLabelL">左</span>
+      <span class="dialLabelR">右</span>
+      <div id="dialNeedle"></div>
+      <div id="dialKnob"></div>
+    </div>
+    <div id="aimMeta">
+      <div id="aimTitle">打つ方向（ダイヤル）</div>
+      <div id="aimReadout">まっすぐ 0°</div>
+      <div id="aimHint">右に回すと右向き / 左で左向き</div>
+      <button id="aimCenterBtn" type="button">正面に戻す (0°)</button>
+    </div>
   </div>
 
   <button id="swingBtn">押しながら最後までスイング</button>
@@ -72,6 +254,8 @@
     ];
 
     let currentClubIndex = 0;
+    let dialAimDeg = 0;
+    let lastAimSent = 0;
     let conn = null;
     let isSwinging = false;
     let maxAccel = 0;
@@ -79,7 +263,6 @@
     let latestAlpha = 0;
     let latestBeta = 0;
     let latestGamma = 0;
-    let hasOrientation = false;
     let lastPoseSent = 0;
     let sensorsBound = false;
     let lastOrientTime = 0;
@@ -88,21 +271,24 @@
     let R0 = null;
     let RPrev = null;
     let nSwing = { x: 0, y: -Math.cos(35 * Math.PI / 180), z: -Math.sin(35 * Math.PI / 180) };
-    let swingAngle = 3.5;
-    let peakBackswing = 3.5;
+    let swingAngle = 2.5;
+    let peakBackswing = 2.5;
     let minFollowThrough = 0;
     let currentAim = 0;
     let currentTwist = 0;
     let impactSent = false;
     let usingTouch = false;
 
-    const ADDRESS_SWING_ANGLE = 3.5;
-    const POSE_SEND_INTERVAL_MS = 33; // 約30fpsでリアルタイム送信
+    const ADDRESS_SWING_ANGLE = 2.5;
+    const POSE_SEND_INTERVAL_MS = 33;
 
     function updateClubUI() {
       const club = CLUBS[currentClubIndex];
       document.getElementById('clubName').textContent = club.name;
       document.getElementById('clubSpec').textContent = club.spec;
+      document.querySelectorAll('.clubPill').forEach((btn) => {
+        btn.classList.toggle('active', Number(btn.dataset.idx) === currentClubIndex);
+      });
     }
 
     function sendClubSelection() {
@@ -114,34 +300,138 @@
       }
     }
 
-    function stepClub(delta) {
+    function selectClub(idx) {
       if (isSwinging) return;
-      currentClubIndex = (currentClubIndex + delta + CLUBS.length) % CLUBS.length;
+      currentClubIndex = (idx + CLUBS.length) % CLUBS.length;
       updateClubUI();
       sendClubSelection();
       const club = CLUBS[currentClubIndex];
-      document.getElementById('status').textContent = `クラブ変更: ${club.name}（${club.spec}）`;
+      document.getElementById('status').textContent = `クラブ変更: ${club.name}`;
     }
 
-    document.getElementById('clubPrevBtn').addEventListener('click', () => stepClub(-1));
-    document.getElementById('clubNextBtn').addEventListener('click', () => stepClub(1));
+    document.getElementById('clubPrevBtn').addEventListener('click', () => selectClub(currentClubIndex - 1));
+    document.getElementById('clubNextBtn').addEventListener('click', () => selectClub(currentClubIndex + 1));
+    document.querySelectorAll('.clubPill').forEach((btn) => {
+      btn.addEventListener('click', () => selectClub(Number(btn.dataset.idx)));
+    });
 
-    // Hardware Volume Up / Volume Down key support (+ keyboard Up/Down fallback)
     window.addEventListener('keydown', (e) => {
       const k = e.key || '';
       const code = e.keyCode || 0;
       if (k === 'AudioVolumeUp' || k === 'VolumeUp' || k === 'ArrowUp' || code === 175) {
         e.preventDefault();
-        stepClub(-1);
+        selectClub(currentClubIndex - 1);
       } else if (k === 'AudioVolumeDown' || k === 'VolumeDown' || k === 'ArrowDown' || code === 174) {
         e.preventDefault();
-        stepClub(1);
+        selectClub(currentClubIndex + 1);
       }
     }, { passive: false });
 
     updateClubUI();
 
-    // W3C DeviceOrientation Z-X'-Y'' rotation matrix (device -> Earth: X=East, Y=North, Z=Up)
+    // --- Rotary Aim Dial (-60 deg Left .. +60 deg Right) ---
+    const aimDial = document.getElementById('aimDial');
+    const dialNeedle = document.getElementById('dialNeedle');
+    const aimReadout = document.getElementById('aimReadout');
+    let dialDragging = false;
+    let dialPrevAngle = 0;
+    let dialPrevX = 0;
+
+    function renderAimDial() {
+      dialNeedle.style.transform = `rotate(${dialAimDeg}deg)`;
+      const rounded = Math.round(dialAimDeg);
+      if (rounded === 0) {
+        aimReadout.textContent = 'まっすぐ 0°';
+      } else if (rounded > 0) {
+        aimReadout.textContent = `右 +${rounded}°`;
+      } else {
+        aimReadout.textContent = `左 ${rounded}°`;
+      }
+    }
+
+    function sendAim(force = false) {
+      if (!conn || !conn.open) return;
+      const now = performance.now();
+      if (!force && now - lastAimSent < POSE_SEND_INTERVAL_MS) return;
+      lastAimSent = now;
+      conn.send(JSON.stringify({
+        type: 'set_aim',
+        aim: dialAimDeg
+      }));
+    }
+
+    function setDialAim(deg, forceSend = false) {
+      dialAimDeg = Math.max(-60, Math.min(60, deg));
+      renderAimDial();
+      sendAim(forceSend);
+    }
+
+    function getPointerPos(e) {
+      if (e.touches && e.touches.length > 0) {
+        return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      }
+      return { x: e.clientX, y: e.clientY };
+    }
+
+    function getDialPointerAngle(clientX, clientY) {
+      const rect = aimDial.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const dx = clientX - cx;
+      const dy = clientY - cy;
+      return {
+        dist: Math.hypot(dx, dy),
+        angleDeg: Math.atan2(dx, -dy) * 180 / Math.PI
+      };
+    }
+
+    function startDialDrag(e) {
+      if (isSwinging) return;
+      e.preventDefault();
+      const p = getPointerPos(e);
+      const info = getDialPointerAngle(p.x, p.y);
+      dialDragging = true;
+      dialPrevAngle = info.angleDeg;
+      dialPrevX = p.x;
+    }
+
+    function moveDialDrag(e) {
+      if (!dialDragging) return;
+      e.preventDefault();
+      const p = getPointerPos(e);
+      const info = getDialPointerAngle(p.x, p.y);
+      if (info.dist >= 14) {
+        let delta = info.angleDeg - dialPrevAngle;
+        while (delta > 180) delta -= 360;
+        while (delta < -180) delta += 360;
+        setDialAim(dialAimDeg + delta, false);
+      } else {
+        setDialAim(dialAimDeg + (p.x - dialPrevX) * 0.65, false);
+      }
+      dialPrevAngle = info.angleDeg;
+      dialPrevX = p.x;
+    }
+
+    function endDialDrag() {
+      if (!dialDragging) return;
+      dialDragging = false;
+      sendAim(true);
+    }
+
+    aimDial.addEventListener('touchstart', startDialDrag, { passive: false });
+    window.addEventListener('touchmove', moveDialDrag, { passive: false });
+    window.addEventListener('touchend', endDialDrag);
+    window.addEventListener('touchcancel', endDialDrag);
+    aimDial.addEventListener('mousedown', startDialDrag);
+    window.addEventListener('mousemove', moveDialDrag);
+    window.addEventListener('mouseup', endDialDrag);
+
+    document.getElementById('aimCenterBtn').addEventListener('click', () => {
+      setDialAim(0, true);
+    });
+    renderAimDial();
+
+    // W3C DeviceOrientation Z-X'-Y'' rotation matrix
     function orientationMatrix(alphaDeg, betaDeg, gammaDeg) {
       const degToRad = Math.PI / 180;
       const a = alphaDeg * degToRad;
@@ -277,7 +567,7 @@
       lastOrientTime = performance.now();
 
       sendPose(true, true);
-      document.getElementById('status').textContent = '基準位置をセット！押したまま右後ろ上に振り上げて下へ振り切ってください';
+      document.getElementById('status').textContent = '基準位置をセット！押したまま振り上げて振り切ってください';
     }
 
     function endSwing() {
@@ -291,9 +581,11 @@
       sendPose(true, false);
 
       if (impactSent) {
-        document.getElementById('status').textContent = 'ショット完了！ボールが止まったら次のショットを打てます';
+        dialAimDeg = 0;
+        renderAimDial();
+        document.getElementById('status').textContent = 'ショット完了！ボール停止後に次のショットを打てます';
       } else {
-        document.getElementById('status').textContent = 'アドレスに戻りました（押しながら振り上げ→振り切りで自動ショット）';
+        document.getElementById('status').textContent = 'アドレスに戻りました（振り上げ→振り切りで自動ショット）';
       }
     }
 
@@ -323,7 +615,8 @@
         conn = peer.connect(pcId);
         conn.on('open', () => {
           sendClubSelection();
-          document.getElementById('status').textContent = '接続完了！音量±やボタンでクラブを選んでスイングしてください';
+          sendAim(true);
+          document.getElementById('status').textContent = '接続完了！クラブや方向を選んでスイングしてください';
         });
         conn.on('close', () => {
           document.getElementById('status').textContent = '接続が切れました';
@@ -348,7 +641,6 @@
           latestAlpha = a;
           latestBeta = b;
           latestGamma = g;
-          hasOrientation = true;
 
           if (!isSwinging || !R0 || !RPrev) {
             return;
@@ -412,7 +704,7 @@
               };
 
               document.getElementById('status').textContent =
-                `インパクト！(${CLUBS[currentClubIndex].name}: power=${shotPower.toFixed(1)}, aim=${currentAim.toFixed(1)}°)`;
+                `インパクト！(${CLUBS[currentClubIndex].name}: power=${shotPower.toFixed(1)})`;
 
               if (conn && conn.open) {
                 conn.send(JSON.stringify(payload));
@@ -462,11 +754,19 @@
     });
 
     document.getElementById('resetBtn').addEventListener('click', () => {
+      dialAimDeg = 0;
+      renderAimDial();
       if (conn && conn.open) {
         conn.send(JSON.stringify({ type: 'reset' }));
         document.getElementById('status').textContent = 'ホールをリセットしました';
       } else {
         document.getElementById('status').textContent = '未接続のためリセットできません';
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (conn && conn.open) {
+        try { conn.close(); } catch (e) {}
       }
     });
   </script>

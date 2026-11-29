@@ -8,6 +8,272 @@
     <link rel="stylesheet" href="TemplateData/style.css">
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+      #unity-fullscreen-container {
+        overflow: hidden;
+        font-family: 'Segoe UI', 'Hiragino Sans', 'Meiryo', sans-serif;
+      }
+
+      /* Game-style QR Connect Card (top-left inside Unity canvas) */
+      #qr-connect-card {
+        position: absolute;
+        top: 14px;
+        left: 14px;
+        z-index: 999;
+        background: linear-gradient(155deg, rgba(11, 29, 22, 0.90), rgba(8, 19, 16, 0.94));
+        border: 2px solid rgba(255, 213, 79, 0.72);
+        border-radius: 14px;
+        padding: 10px 12px 11px;
+        color: #fff;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255,255,255,0.12);
+        backdrop-filter: blur(6px);
+        text-align: center;
+        width: 144px;
+        pointer-events: auto;
+      }
+      .qr-card-header {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        color: #ffe082;
+        margin-bottom: 8px;
+      }
+      .qr-pulse-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #4caf50;
+        box-shadow: 0 0 8px #69f0ae;
+        animation: qrPulse 1.5s ease-in-out infinite;
+      }
+      @keyframes qrPulse {
+        0%, 100% { transform: scale(0.9); opacity: 0.75; }
+        50% { transform: scale(1.25); opacity: 1; }
+      }
+      #qrcode {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 116px;
+        height: 116px;
+        margin: 0 auto;
+        padding: 6px;
+        background: #ffffff;
+        border-radius: 10px;
+        box-sizing: border-box;
+      }
+      #qrcode img, #qrcode canvas {
+        display: block;
+        width: 100% !important;
+        height: 100% !important;
+      }
+      .qr-card-caption {
+        margin-top: 7px;
+        font-size: 11px;
+        color: #c8e6c9;
+        font-weight: 600;
+      }
+
+      /* Brief connect/disconnect toast inside Unity canvas */
+      #connect-toast {
+        position: absolute;
+        top: 14px;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 999;
+        padding: 7px 16px;
+        border-radius: 999px;
+        background: rgba(16, 42, 30, 0.92);
+        border: 1.5px solid #81c784;
+        color: #e8f5e9;
+        font-size: 13px;
+        font-weight: 700;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+        display: none;
+        pointer-events: none;
+      }
+
+      /* Top-Right Scoreboard HUD (inside Unity canvas) */
+      #golf-hud-top {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        z-index: 998;
+        min-width: 196px;
+        background: linear-gradient(160deg, rgba(10, 26, 20, 0.88), rgba(7, 16, 14, 0.92));
+        border: 1.5px solid rgba(129, 199, 132, 0.50);
+        border-radius: 14px;
+        padding: 10px 14px;
+        color: #fff;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+        backdrop-filter: blur(4px);
+        pointer-events: none;
+      }
+      .hud-hole-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      .hud-hole-badge {
+        background: linear-gradient(135deg, #2e7d32, #43a047);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        padding: 3px 8px;
+        border-radius: 6px;
+      }
+      .hud-par-text {
+        font-size: 12px;
+        font-weight: 700;
+        color: #b0bec5;
+      }
+      .hud-stroke-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-top: 7px;
+      }
+      .hud-stroke-label {
+        font-size: 12px;
+        color: #c8e6c9;
+        font-weight: 600;
+      }
+      .hud-stroke-value {
+        font-size: 24px;
+        font-weight: 800;
+        color: #ffe082;
+        line-height: 1;
+      }
+      .hud-stroke-unit {
+        font-size: 12px;
+        color: #ffe082;
+        margin-left: 2px;
+      }
+      .hud-meta-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 7px;
+        gap: 8px;
+        font-size: 13px;
+      }
+      .hud-dist-text {
+        font-weight: 700;
+        color: #ffffff;
+      }
+      .hud-lie-badge {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: #2e7d32;
+        color: #fff;
+      }
+      .lie-Tee, .lie-Fairway { background: #2e7d32; color: #fff; }
+      .lie-Rough { background: #558b2f; color: #f1f8e9; }
+      .lie-Bunker { background: #d4a017; color: #1a1200; }
+      .lie-Green { background: #00acc1; color: #fff; }
+
+      /* Bottom-Right Club Card (inside Unity canvas) */
+      #golf-hud-bottom {
+        position: absolute;
+        bottom: 14px;
+        right: 14px;
+        z-index: 998;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        max-width: 310px;
+        background: linear-gradient(160deg, rgba(10, 26, 20, 0.88), rgba(7, 16, 14, 0.92));
+        border: 1.5px solid rgba(255, 213, 79, 0.55);
+        border-radius: 14px;
+        padding: 9px 14px;
+        color: #fff;
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+        backdrop-filter: blur(4px);
+        pointer-events: none;
+      }
+      .club-badge {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 15px;
+        font-weight: 900;
+        color: #fff;
+        background: #c62828;
+        border: 1.5px solid rgba(255, 255, 255, 0.4);
+        flex-shrink: 0;
+      }
+      .club-1W { background: linear-gradient(135deg, #d32f2f, #b71c1c); }
+      .club-5I { background: linear-gradient(135deg, #1976d2, #0d47a1); }
+      .club-7I { background: linear-gradient(135deg, #2e7d32, #1b5e20); }
+      .club-PW { background: linear-gradient(135deg, #ef6c00, #e65100); }
+      .club-PT { background: linear-gradient(135deg, #546e7a, #37474f); }
+      .club-text-wrap { line-height: 1.35; }
+      #hud-club-name {
+        font-size: 14px;
+        font-weight: 800;
+        color: #ffe082;
+      }
+      #hud-club-specs {
+        font-size: 11px;
+        color: #cfd8dc;
+        margin-top: 2px;
+      }
+
+      /* Center Goal Modal (inside Unity canvas) */
+      #golf-goal-overlay {
+        display: none;
+        position: absolute;
+        inset: 0;
+        background: rgba(4, 10, 8, 0.55);
+        z-index: 1000;
+        align-items: center;
+        justify-content: center;
+      }
+      .goal-modal {
+        background: linear-gradient(170deg, rgba(13, 38, 25, 0.96), rgba(8, 22, 16, 0.98));
+        color: #fff;
+        padding: 26px 36px;
+        border-radius: 18px;
+        text-align: center;
+        border: 2px solid #ffd54f;
+        box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
+      }
+      #hud-goal-title {
+        font-size: 30px;
+        font-weight: 900;
+        color: #ffe082;
+      }
+      #hud-goal-detail {
+        font-size: 18px;
+        font-weight: 700;
+        margin-top: 8px;
+        color: #e8f5e9;
+      }
+      #hud-play-again-btn {
+        margin-top: 18px;
+        padding: 10px 28px;
+        font-size: 15px;
+        font-weight: 800;
+        border: 1.5px solid #ffe082;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #2e7d32, #43a047);
+        color: #fff;
+        cursor: pointer;
+      }
+    </style>
   </head>
   <body>
     <div id="unity-container" class="unity-desktop">
@@ -19,6 +285,48 @@
             <div id="unity-progress-bar-empty">
               <div id="unity-progress-bar-full"></div>
             </div>
+          </div>
+        </div>
+
+        <div id="qr-connect-card">
+          <div class="qr-card-header">
+            <span class="qr-pulse-dot"></span>
+            <span>スマホ接続</span>
+          </div>
+          <div id="qrcode"></div>
+          <div class="qr-card-caption">QRを読み取って接続</div>
+        </div>
+
+        <div id="connect-toast"></div>
+
+        <div id="golf-hud-top">
+          <div class="hud-hole-row">
+            <span class="hud-hole-badge">HOLE 1</span>
+            <span class="hud-par-text">PAR <span id="hud-par">4</span></span>
+          </div>
+          <div class="hud-stroke-row">
+            <span class="hud-stroke-label">打数</span>
+            <div><span id="hud-strokes" class="hud-stroke-value">0</span><span class="hud-stroke-unit">打</span></div>
+          </div>
+          <div class="hud-meta-row">
+            <span class="hud-dist-text">⛳ <span id="hud-distance">185.0 m</span></span>
+            <span id="hud-surface" class="hud-lie-badge lie-Tee">ティー</span>
+          </div>
+        </div>
+
+        <div id="golf-hud-bottom">
+          <div id="hud-club-badge" class="club-badge club-1W">1W</div>
+          <div class="club-text-wrap">
+            <div id="hud-club-name">ドライバー (1W)</div>
+            <div id="hud-club-specs">目安: 約185m / ロフト11°</div>
+          </div>
+        </div>
+
+        <div id="golf-goal-overlay">
+          <div class="goal-modal">
+            <div id="hud-goal-title">カップイン！</div>
+            <div id="hud-goal-detail">4 打でゴール！</div>
+            <button id="hud-play-again-btn">もう一度プレイ</button>
           </div>
         </div>
       </div>
@@ -33,12 +341,6 @@
       let canvas = document.querySelector("#unity-canvas");
       let fullscreenContainer = document.querySelector("#unity-fullscreen-container");
 
-      // Shows a temporary message banner/ribbon for a few seconds, or
-      // a permanent error message on top of the canvas if type=='error'.
-      // If type=='warning', a yellow highlight color is used.
-      // Modify or remove this function to customize the visually presented
-      // way that non-critical warnings and error messages are presented to the
-      // user.
       function unityShowBanner(msg, type) {
         var warningBanner = document.querySelector("#unity-warning");
         function updateBannerVisibility() {
@@ -66,57 +368,21 @@
         frameworkUrl: buildUrl + "/web-golf-controller.framework.js.unityweb",
         codeUrl: buildUrl + "/web-golf-controller.wasm.unityweb",
         streamingAssetsUrl: "StreamingAssets",
-
-        // If you have a custom web site structure, or want to place multiple Unity build instances on the same page,
-        // you can pass fullscreenElementID: "my-unity-fullscreen-container-id", in this configuration field to
-        // explicitly point to the element tree root that is displayed in fullscreen mode.
         fullscreenElementID: "unity-fullscreen-container",
-
         companyName: "DefaultCompany",
         productName: "web-golf",
         productVersion: "0.1.0",
         showBanner: unityShowBanner,
-        // errorHandler: function(err, url, line) {
-        //    alert("error " + err + " occurred at line " + line);
-        //    // Return 'true' if you handled this error and don't want Unity
-        //    // to process it further, 'false' otherwise.
-        //    return true;
-        // },
       };
 
-      // By default, Unity keeps WebGL canvas render target size matched with
-      // the DOM size of the canvas element (scaled by window.devicePixelRatio)
-      // Set this to false if you want to decouple this synchronization from
-      // happening inside the engine, and you would instead like to size up
-      // the canvas DOM size and WebGL render target sizes yourself.
-      // config.matchWebGLToCanvasSize = false;
-
-      // If you would like all file writes inside Unity Application.persistentDataPath
-      // directory to automatically persist so that the contents are remembered when
-      // the user revisits the site the next time, uncomment the following line:
-      // config.autoSyncPersistentDataPath = true;
-      // This autosyncing is currently not the default behavior to avoid regressing
-      // existing user projects that might rely on the earlier manual
-      // JS_FileSystem_Sync() behavior, but in future Unity version, this will be
-      // expected to change.
-
       if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)) {
-        // Mobile device style: fill the whole browser client area with the game canvas:
-
         var meta = document.createElement('meta');
         meta.name = 'viewport';
         meta.content = 'width=device-width, height=device-height, initial-scale=1.0, user-scalable=no, shrink-to-fit=yes';
         document.getElementsByTagName('head')[0].appendChild(meta);
         document.querySelector("#unity-container").className = "unity-mobile";
         canvas.className = "unity-mobile";
-
-        // To lower canvas resolution on mobile devices to gain some
-        // performance, uncomment the following line:
-        // config.devicePixelRatio = 1;
-
-
       } else {
-        // Desktop style: Render the game canvas container in a window that can be maximized to fullscreen:
         fullscreenContainer.style.width = "960px";
         fullscreenContainer.style.height = "600px";
       }
@@ -148,33 +414,7 @@
             };
 
       document.body.appendChild(script);
-
     </script>
-
-    <div id="peer-id-box" style="position:fixed; top:10px; left:10px; background:#fff; color:#000; padding:12px; border-radius:8px; z-index:999; font-family:sans-serif; box-shadow:0 2px 8px rgba(0,0,0,0.2);">
-      <div>接続ID: <strong id="my-peer-id">発行中...</strong></div>
-      <div id="qrcode" style="margin-top:8px;"></div>
-    </div>
-
-    <div id="golf-hud-top" style="position:fixed; top:12px; right:12px; background:rgba(12,18,24,0.82); color:#fff; padding:12px 16px; border-radius:10px; z-index:998; font-family:sans-serif; min-width:190px; line-height:1.55; box-shadow:0 2px 10px rgba(0,0,0,0.35); pointer-events:none;">
-      <div style="font-size:18px; font-weight:bold;">打数: <span id="hud-strokes">0</span> <span style="font-size:13px; color:#b0bec5;">(Par <span id="hud-par">4</span>)</span></div>
-      <div style="font-size:15px;">ピンまで: <strong id="hud-distance">--</strong></div>
-      <div style="font-size:14px; color:#a5d6a7;">ライ: <span id="hud-surface">ティー</span></div>
-    </div>
-
-    <div id="golf-hud-bottom" style="position:fixed; bottom:12px; right:12px; background:rgba(12,18,24,0.82); color:#fff; padding:12px 16px; border-radius:10px; z-index:998; font-family:sans-serif; max-width:300px; line-height:1.45; box-shadow:0 2px 10px rgba(0,0,0,0.35); pointer-events:none;">
-      <div style="font-size:16px; font-weight:bold; color:#fff59d;" id="hud-club-name">クラブ: ドライバー (1W)</div>
-      <div style="font-size:13px; color:#cfd8dc; margin-top:2px;" id="hud-club-specs">目安: 約185m / ロフト11°</div>
-      <div style="font-size:11px; color:#90a4ae; margin-top:4px;">スマホ音量± / Q・E / 1-5 で変更</div>
-    </div>
-
-    <div id="golf-goal-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:1000; align-items:center; justify-content:center; font-family:sans-serif;">
-      <div style="background:rgba(15,34,24,0.95); color:#fff; padding:28px 36px; border-radius:14px; text-align:center; border:2px solid #81c784; box-shadow:0 8px 28px rgba(0,0,0,0.5);">
-        <div id="hud-goal-title" style="font-size:32px; font-weight:bold; color:#fff59d;">カップイン！</div>
-        <div id="hud-goal-detail" style="font-size:20px; margin-top:10px;">4 打でゴール！</div>
-        <button id="hud-play-again-btn" style="margin-top:20px; padding:10px 26px; font-size:16px; font-weight:bold; border:none; border-radius:8px; background:#2e7d32; color:#fff; cursor:pointer;">もう一度プレイ</button>
-      </div>
-    </div>
 
     <script>
       window.updateGolfHud = function(state) {
@@ -182,8 +422,17 @@
         document.getElementById('hud-strokes').textContent = state.strokes;
         document.getElementById('hud-par').textContent = state.par;
         document.getElementById('hud-distance').textContent = state.distanceText;
-        document.getElementById('hud-surface').textContent = state.surface;
-        document.getElementById('hud-club-name').textContent = 'クラブ: ' + state.clubName;
+
+        const surfEl = document.getElementById('hud-surface');
+        surfEl.textContent = state.surface;
+        surfEl.className = 'hud-lie-badge lie-' + (state.surfaceType || 'Fairway');
+
+        const code = state.clubCode || '1W';
+        const badgeEl = document.getElementById('hud-club-badge');
+        badgeEl.textContent = code;
+        badgeEl.className = 'club-badge club-' + code;
+
+        document.getElementById('hud-club-name').textContent = state.clubName;
         document.getElementById('hud-club-specs').textContent = state.clubSpecs;
 
         const overlay = document.getElementById('golf-goal-overlay');
@@ -201,32 +450,82 @@
           window.unityInstance.SendMessage('GolfManager', 'OnResetClicked', '');
         }
       });
-    </script>
 
-    <script>
+      const qrCard = document.getElementById('qr-connect-card');
+      const toastEl = document.getElementById('connect-toast');
+      let toastTimer = null;
+      const activeConns = new Set();
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.style.display = 'block';
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.style.display = 'none';
+        }, 2600);
+      }
+
+      function syncQrVisibility() {
+        qrCard.style.display = activeConns.size > 0 ? 'none' : 'block';
+      }
+
       const peer = new Peer();
 
       peer.on('open', (id) => {
-        document.getElementById('my-peer-id').textContent = id;
-
-        // controller.html?id=接続ID のURLを生成してQRコード化
+        const qrContainer = document.getElementById('qrcode');
+        qrContainer.innerHTML = '';
         const controllerUrl = new URL('controller.html', window.location.href);
         controllerUrl.searchParams.set('id', id);
 
-        new QRCode(document.getElementById('qrcode'), {
+        new QRCode(qrContainer, {
           text: controllerUrl.toString(),
-          width: 140,
-          height: 140
+          width: 104,
+          height: 104
         });
       });
 
       peer.on('connection', (conn) => {
+        let markedConnected = false;
+
+        const markConnected = () => {
+          if (markedConnected) return;
+          markedConnected = true;
+          activeConns.add(conn);
+          syncQrVisibility();
+          showToast('スマホ接続完了！');
+        };
+
+        const markDisconnected = () => {
+          if (activeConns.delete(conn)) {
+            syncQrVisibility();
+            if (activeConns.size === 0) {
+              showToast('スマホが切断されました');
+            }
+          }
+        };
+
+        if (conn.open) {
+          markConnected();
+        }
+        conn.on('open', markConnected);
         conn.on('data', (data) => {
+          markConnected();
           if (window.unityInstance) {
             const payload = typeof data === 'string' ? data : JSON.stringify(data);
             window.unityInstance.SendMessage('GolfManager', 'OnSwingReceived', payload);
           }
         });
+        conn.on('close', markDisconnected);
+        conn.on('error', markDisconnected);
+
+        if (conn.peerConnection) {
+          conn.peerConnection.addEventListener('iceconnectionstatechange', () => {
+            const st = conn.peerConnection.iceConnectionState;
+            if (st === 'disconnected' || st === 'failed' || st === 'closed') {
+              markDisconnected();
+            }
+          });
+        }
       });
     </script>
   </body>
