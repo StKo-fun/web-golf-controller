@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="TemplateData/style.css">
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="peer-config.js"></script>
     <style>
       html, body {
         width: 100%;
@@ -1584,7 +1585,7 @@
       let activePeer = null;
       function initPeer(attempt) {
         const customId = attempt < 5 ? makeShortPeerId() : undefined;
-        const pInst = customId ? new Peer(customId) : new Peer();
+        const pInst = createGolfPeer(customId);
         activePeer = pInst;
         let opened = false;
 

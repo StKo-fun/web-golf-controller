@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
   <title>Golf Controller</title>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="peer-config.js"></script>
   <style>
     * { box-sizing: border-box; }
     body, button {
@@ -866,7 +867,7 @@
       }
 
       document.getElementById('status').textContent = 'PCへ接続中...';
-      const peer = new Peer();
+      const peer = createGolfPeer();
 
       peer.on('open', () => {
         conn = peer.connect(pcId);
